@@ -1,70 +1,70 @@
 """
-KQE Reels - 실행 진입점
+Reels - 실행 진입점 (대사 없는 물리 시뮬레이션 숏폼 자동 생성/업로드)
 
-  python -m reels.main --demo --no-upload     # 합성 데이터로 영상만 생성
-  python -m reels.main --no-upload            # 실제 데이터로 영상만 생성
-  python -m reels.main                        # 생성 + 인스타그램 업로드
+  python -m reels.main --no-upload                 # 오늘 차례의 장면으로 영상만 생성
+  python -m reels.main --scene color_battle --no-upload
+  python -m reels.main                             # 생성 + 인스타그램 업로드
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
 import sys
+import time
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
-from .caption import build_caption
-from .data_source import get_report
-from .render import render, render_preview
+from .common import FPS, encode
+from .scenes.color_battle import ColorBattle
+from .scenes.growing_ball import GrowingBall
+from .scenes.ring_escape import RingEscape
 
-KST = ZoneInfo("Asia/Seoul")
+SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall)}
+ROTATION = ["ring_escape", "color_battle", "growing_ball"]
+
+
+def pick_scene(name: str | None, day: dt.date, seed: int | None, tries: int = 80):
+    name = name or ROTATION[day.toordinal() % len(ROTATION)]
+    cls = SCENES[name]
+    base = seed if seed is not None else int(day.strftime("%Y%m%d")) * 100
+    for k in range(tries):
+        sc = cls(base + k)
+        if sc.simulate():
+            return sc, base + k
+    raise RuntimeError(f"{name}: 조건을 만족하는 시드를 찾지 못했습니다")
+
+
+def build_caption(sc) -> str:
+    return f"{sc.caption}\n\n{' '.join(sc.hashtags)}"
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="52주 신고가 릴스 자동 생성/업로드")
-    ap.add_argument("--demo", action="store_true", help="합성 데이터 사용 (네트워크 불필요)")
+    ap = argparse.ArgumentParser(description="대사 없는 시뮬레이션 릴스 자동 생성/업로드")
+    ap.add_argument("--scene", choices=list(SCENES), help="장면 (기본: 날짜별 순환)")
+    ap.add_argument("--seed", type=int, help="시드 고정")
+    ap.add_argument("--date", help="기준 날짜 YYYY-MM-DD (기본: 오늘 UTC)")
     ap.add_argument("--no-upload", action="store_true", help="업로드하지 않음")
-    ap.add_argument("--force", action="store_true", help="오늘 거래일이 아니어도 업로드")
-    ap.add_argument("--preview", action="store_true", help="검수용 PNG도 저장")
     ap.add_argument("--out", default="output", help="출력 폴더")
-    ap.add_argument("--bgm", default="reels/assets/bgm.mp3", help="배경음악 (없으면 무음)")
     a = ap.parse_args(argv)
 
-    report = get_report(demo=a.demo)
-    today = dt.datetime.now(KST).date()
-    print(f"[main] 기준일 {report.date} · 모드 {report.mode} · {len(report.picks)}종목")
-
-    if not report.picks:
-        print("[main] 해당 종목이 없어 영상을 만들지 않습니다.")
-        return 0
+    day = dt.date.fromisoformat(a.date) if a.date else dt.datetime.now(dt.timezone.utc).date()
+    t0 = time.time()
+    sc, seed = pick_scene(a.scene, day, a.seed)
+    sec = sc.n_frames / FPS
+    print(f"[main] scene={sc.name} seed={seed} length={sec:.1f}s")
 
     out_dir = Path(a.out)
-    stem = f"reel_{report.date:%Y%m%d}"
-    video = render(report, out_dir / f"{stem}.mp4", Path(a.bgm))
-    caption = build_caption(report)
+    stem = f"{day:%Y%m%d}_{sc.name}_{seed}"
+    audio = sc.audio.render(sec)
+    video = encode(sc.frames(), audio, out_dir / f"{stem}.mp4", sc.n_frames)
+    caption = build_caption(sc)
     (out_dir / f"{stem}.txt").write_text(caption, encoding="utf-8")
-    (out_dir / f"{stem}.json").write_text(json.dumps({
-        "date": str(report.date), "mode": report.mode,
-        "picks": [{k: v for k, v in p.__dict__.items() if k != "history"} for p in report.picks],
-    }, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[main] 영상 저장: {video}")
-    if a.preview:
-        for p in render_preview(report, out_dir / f"{stem}.png", [2.5, 5.8, 15.0]):
-            print(f"[main] 미리보기: {p}")
+    print(f"[main] 영상 저장: {video} ({time.time() - t0:.0f}s 소요)")
 
     if a.no_upload:
         return 0
-    if report.date != today and not a.force and not a.demo:
-        print(f"[main] 오늘({today})은 거래일이 아니거나 데이터가 아직 없습니다 → 업로드 건너뜀")
-        return 0
-    if a.demo and not a.force:
-        print("[main] 데모 데이터는 --force 없이는 업로드하지 않습니다.")
-        return 0
-
     from .instagram import upload_reel
-    upload_reel(video, caption)
+    upload_reel(video, caption, thumb_offset_ms=int(sec * 0.45 * 1000))
     return 0
 
 

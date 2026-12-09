@@ -1,37 +1,39 @@
-# KQE Reels — 오늘의 52주 신고가 돌파 종목 자동 릴스
+# Reels — 대사 없는 물리 시뮬레이션 숏폼 자동 생성·업로드
 
-KQE 진입 조건(종가 > 직전 252거래일 최고 종가, 20일 평균 거래대금 20억 이상)으로
-KOSPI200을 매일 스캔해 1080x1920 세로 영상(약 16초)을 만들고 인스타그램 릴스로 올린다.
+말이나 자막 없이 전 세계 누구나 볼 수 있는 "끝까지 보게 되는" 시뮬레이션 영상을
+매일 1편 만들어 인스타그램 릴스에 올린다. 영상·소리를 전부 코드로 생성하므로 저작권 문제가 없다.
 
-- 돌파 종목이 없는 날은 "52주 고가 대비 -3% 이내 임박 종목"으로 대체
-- 휴장일(마지막 데이터 날짜 ≠ 오늘)에는 업로드하지 않음
-- `reels/assets/bgm.mp3`를 두면 배경음악으로 사용 (저작권 문제 없는 음원만), 없으면 무음
+| 장면 | 내용 | 끝까지 보게 만드는 장치 |
+|---|---|---|
+| `ring_escape` | 회전하는 고리 12~16겹에 갇힌 공이 틈으로 탈출 | 남은 고리 카운트, 깨질 때마다 화음, 마지막 ESCAPED! |
+| `color_battle` | 4색 공이 상대 땅을 자기 색으로 칠하는 대결 | "어느 색이 이길까?" 댓글 유도, 점유율 바, 마지막 5초 카운트다운 |
+| `growing_ball` | 튈 때마다 커지는 공이 원을 꽉 채우면 터짐 | 점점 올라가는 음, 채움 %, 마지막 POP! |
 
-## 구성
-| 파일 | 역할 |
-|---|---|
-| `data_source.py` | pykrx로 KOSPI200 스캔 (실패 시 yfinance + 대형주 40종목 백업) |
-| `render.py` | 프레임 그리기 + ffmpeg 인코딩 (인트로 → TOP3 종목별 차트 → 아웃트로) |
-| `caption.py` | 캡션·해시태그 생성 |
-| `instagram.py` | Instagram Graph API resumable 업로드 → 게시 |
-| `main.py` | 실행 진입점 |
+- 날짜마다 장면이 순환하고, 시드도 날짜로 바뀌어 매일 다른 영상이 나온다.
+- 시뮬레이션을 먼저 돌려 **재미있는 결과만 채택**한다
+  (예: 탈출이 20~50초 사이에 일어남, 대결은 선두가 6번 이상 바뀌고 1·2위 차이 5% 미만).
+- 소리: 충돌마다 펜타토닉 음(어떤 순서로 울려도 화음이 맞음) + 잔잔한 패드.
 
 ## 로컬 실행
 ```bash
 sudo apt-get install -y ffmpeg fonts-noto-cjk   # macOS: brew install ffmpeg
 pip install -r reels/requirements.txt
-python -m reels.main --demo --no-upload --preview   # 합성 데이터로 영상만
-python -m reels.main --no-upload --preview          # 실제 데이터로 영상만
+python -m reels.main --no-upload                       # 오늘 차례 장면
+python -m reels.main --scene color_battle --no-upload  # 장면 지정
 ```
-결과물: `output/reel_YYYYMMDD.mp4`, `.txt`(캡션), `.json`, 미리보기 PNG
+결과: `output/YYYYMMDD_<장면>_<시드>.mp4` + 캡션 `.txt` (영상 1편 렌더링 약 1분)
 
 ## 자동 업로드 설정 (GitHub Actions)
 1. 인스타그램 계정을 **프로페셔널(비즈니스/크리에이터)** 로 전환
-2. Meta 개발자 앱 생성 → `instagram_content_publish` 권한으로 **장기 액세스 토큰** 발급, IG 사용자 ID 확인
-3. 저장소 Settings → Secrets and variables → Actions 에 등록
+2. Meta 개발자 앱에서 `instagram_content_publish` 권한의 **장기 액세스 토큰** 발급, IG 사용자 ID 확인
+3. 저장소 Settings → Secrets and variables → Actions
    - Secrets: `IG_USER_ID`, `IG_ACCESS_TOKEN`
    - (Instagram 로그인 방식 토큰이면) Variables: `IG_GRAPH_HOST=graph.instagram.com`
-4. `.github/workflows/reels.yml` 이 평일 18:13 KST에 자동 실행
-   - Actions 탭에서 수동 실행 시 기본은 업로드 없이 영상만 생성(Artifacts에서 확인)
+4. `.github/workflows/reels.yml` 이 매일 12:47 UTC(한국 21:47)에 생성+업로드
+   - Actions 탭에서 수동 실행하면 기본은 업로드 없이 영상만 생성 (Artifacts에서 다운로드)
 
-장기 토큰은 60일마다 갱신이 필요하다.
+장기 토큰은 60일마다 갱신해야 한다.
+
+## 새 장면 추가
+`reels/scenes/`에 `name`, `hook`, `caption`, `hashtags`, `simulate() -> bool`, `frames()`, `audio`, `n_frames`를
+가진 클래스를 만들고 `main.py`의 `SCENES`/`ROTATION`에 등록하면 된다.

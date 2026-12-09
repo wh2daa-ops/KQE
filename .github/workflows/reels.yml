@@ -1,10 +1,15 @@
-name: Daily 52-week-high Reels
+name: Daily simulation Reels
 
 on:
   schedule:
-    - cron: "13 9 * * 1-5"   # 평일 18:13 KST (장 마감 데이터 확정 이후)
+    - cron: "47 12 * * *"   # 매일 12:47 UTC = 한국 21:47 · 유럽 오후 · 미국 동부 오전
   workflow_dispatch:
     inputs:
+      scene:
+        description: "장면 (비우면 날짜별 순환)"
+        type: choice
+        options: ["", ring_escape, color_battle, growing_ball]
+        default: ""
       upload:
         description: "인스타그램에 업로드할지"
         type: boolean
@@ -29,11 +34,12 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_GRAPH_HOST: ${{ vars.IG_GRAPH_HOST }}
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.upload }}" = "true" ]; then
-            python -m reels.main --preview
-          else
-            python -m reels.main --preview --no-upload
+          ARGS=""
+          if [ -n "${{ inputs.scene }}" ]; then ARGS="--scene ${{ inputs.scene }}"; fi
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.upload }}" != "true" ]; then
+            ARGS="$ARGS --no-upload"
           fi
+          python -m reels.main $ARGS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
