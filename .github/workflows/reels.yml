@@ -1,0 +1,42 @@
+name: Daily 52-week-high Reels
+
+on:
+  schedule:
+    - cron: "13 9 * * 1-5"   # 평일 18:13 KST (장 마감 데이터 확정 이후)
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "인스타그램에 업로드할지"
+        type: boolean
+        default: false
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system packages
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-cjk
+      - name: Install Python packages
+        run: pip install -r reels/requirements.txt
+      - name: Build (and upload) reel
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_GRAPH_HOST: ${{ vars.IG_GRAPH_HOST }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.upload }}" = "true" ]; then
+            python -m reels.main --preview
+          else
+            python -m reels.main --preview --no-upload
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reel-${{ github.run_id }}
+          path: output/
+          retention-days: 14
