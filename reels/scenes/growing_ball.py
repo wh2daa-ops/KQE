@@ -9,11 +9,11 @@ import math
 
 import numpy as np
 
-from ..common import CX, CY, FPS, Audio, Canvas, ease_out, hsv, lerp_color, note_freq, BG
+from ..common import CX, CY, FPS, Audio, Canvas, ease_out, hook, hsv, lerp_color, note_freq, BG
 
 SUB = 8
 GRAV = 1300.0
-TAIL = 2.5
+TAIL = 2.2
 
 
 class GrowingBall:
@@ -24,8 +24,8 @@ class GrowingBall:
     def __init__(self, seed: int):
         self.rng = np.random.default_rng(seed)
         self.R = 440.0
-        self.r0 = 18.0
-        self.grow = float(self.rng.uniform(1.045, 1.06))
+        self.r0 = 26.0
+        self.grow = float(self.rng.uniform(1.06, 1.075))
         self.hue0 = float(self.rng.uniform(0, 1))
         self.hook = "Every bounce makes it BIGGER"
         self.caption = ("Every bounce makes it bigger… wait for the end 😳\n"
@@ -62,7 +62,7 @@ class GrowingBall:
                             bounces += 1
                             r = min(self.R, r * self.grow)
                             self.audio.add(t, "pluck", note_freq(min(bounces, 24), 130.8), 0.6,
-                                           min_gap=0.03)
+                                           min_gap=0.03, pan=pos[0] / 440)
                             if r >= self.R - 6:
                                 pop = f
                                 self.audio.add(t, "pop", 90.0, 1.0)
@@ -78,7 +78,7 @@ class GrowingBall:
         self.pop = pop
         self.n_frames = f
         self.bounces = bounces
-        return pop is not None and 22 <= pop / FPS <= 50
+        return pop is not None and 15 <= pop / FPS <= 27
 
     def frames(self):
         for f in range(self.n_frames):
@@ -90,8 +90,7 @@ class GrowingBall:
             cv.circle(CX, CY, self.R + 10, outline=(235, 235, 245), width=6)
             if self.pop is None or f < self.pop:
                 bx, by = CX + pos[0], CY + pos[1]
-                cv.circle(bx, by, r + 6, fill=lerp_color(col, BG, 0.55))
-                cv.circle(bx, by, r, fill=col)
+                cv.ball(bx, by, r, col, glow=True)
                 if r > 60:
                     cv.text(bx, by, str(b), min(r * 0.9, 200), fill=(15, 15, 25))
                 cv.text(CX, 1530, f"{fill_ratio * 100:.0f}%", 110, fill=col, stroke=4)
@@ -109,5 +108,5 @@ class GrowingBall:
                 k = ease_out(age / 0.4)
                 cv.text(CX, 1530, "POP!", 90 + 60 * k, fill=hsv(t * 0.7), stroke=5)
                 cv.text(CX, 1635, f"{self.bounces} bounces", 44, fill=(210, 210, 225))
-            cv.text(CX, 330, self.hook, 56, stroke=3)
+            hook(cv, t, self.hook, size=58)
             yield cv.frame()

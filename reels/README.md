@@ -17,6 +17,12 @@
   (예: 탈출이 20~50초 사이에 일어남, 대결은 선두가 6번 이상 바뀌고 1·2위 차이 5% 미만).
 - 소리: 충돌마다 펜타토닉 음(어떤 순서로 울려도 화음이 맞음) + 잔잔한 패드.
 
+## 영상 품질
+- 1080x1920, **60fps**, 모든 장면 **30초 이내** (조건을 만족하는 시드만 채택)
+- 2배 슈퍼샘플링 안티앨리어싱, 블룸(글로우), 입체 셰이딩 공, 잔상 꼬리
+- 큰 사건(고리 파괴·팡·승리) 때 화면 흔들림 + 섬광, 첫 화면 훅 문구 팝인 애니메이션
+- 소리: 공 위치에 따른 스테레오 패닝 + 잔향(리버브)
+
 ## 로컬 실행
 ```bash
 sudo apt-get install -y ffmpeg fonts-noto-cjk   # macOS: brew install ffmpeg
@@ -24,7 +30,7 @@ pip install -r reels/requirements.txt
 python -m reels.main --no-upload                       # 오늘 차례 장면
 python -m reels.main --scene color_battle --no-upload  # 장면 지정
 ```
-결과: `output/YYYYMMDD_<장면>_<시드>.mp4` + 캡션 `.txt` (영상 1편 렌더링 약 1분)
+결과: `output/YYYYMMDD_<장면>_<시드>.mp4` + 캡션 `.txt` (영상 1편 렌더링 약 2~3분)
 
 ## 자동 업로드 설정 (GitHub Actions)
 1. 인스타그램 계정을 **프로페셔널(비즈니스/크리에이터)** 로 전환

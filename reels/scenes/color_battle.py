@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from ..common import CX, FPS, Audio, Canvas, ease_out, lerp_color, note_freq, BG
+from ..common import CX, FPS, Audio, Canvas, ease_out, hook, lerp_color, note_freq, BG
 
 SUB = 6
 GRID = 30
@@ -32,7 +32,7 @@ class ColorBattle:
 
     def __init__(self, seed: int):
         self.rng = np.random.default_rng(seed)
-        self.duration = 40.0
+        self.duration = 25.0
         self.hook = "Which color wins?"
         self.caption = ("Which color wins? 🔴🔵🟢🟡\n"
                         "Pick one in the comments BEFORE the end 👇 Sound on 🔊")
@@ -93,7 +93,7 @@ class ColorBattle:
                         else:
                             vy = -vy
                         self.audio.add(t, "pluck", note_freq(int(self.rng.integers(0, 10)) + 3 * k % 5, 220.0),
-                                       0.22, min_gap=0.07, key=f"team{k}")
+                                       0.22, min_gap=0.07, key=f"team{k}", pan=(x / ARENA) * 2 - 1)
                         break
                     # 각도 고정 루프 방지용 미세 회전
                     a = math.atan2(vy, vx) + self.rng.normal(0, 0.004)
@@ -110,7 +110,7 @@ class ColorBattle:
                 self.audio.add(t, "tick", 1200.0, 0.5)
         self.final = self.shares[-1]
         self.winner = int(np.argmax(self.final))
-        self.tail = int(3.0 * FPS)
+        self.tail = int(2.5 * FPS)
         self.n_frames = n_frames + self.tail
         self.audio.add(self.duration, "win", 261.6, 0.9)
         leaders = [int(np.argmax(s)) for s in self.shares[FPS * 3:]]
@@ -118,7 +118,7 @@ class ColorBattle:
         top2 = sorted(self.final)[-2:]
         self.lead_changes = changes
         # 흥미 조건: 선두가 자주 바뀌고, 막판까지 박빙
-        return changes >= 6 and 2 / GRID**2 <= (top2[1] - top2[0]) < 0.05
+        return changes >= 4 and 2 / GRID**2 <= (top2[1] - top2[0]) < 0.05
 
     def frames(self):
         n_main = len(self.grids)
@@ -141,8 +141,9 @@ class ColorBattle:
             # 공
             for k, (x, y) in enumerate(self.pos[ff]):
                 col = TEAMS[k][1]
-                cv.circle(X0 + x, Y0 + y, self.r + 5, fill=(255, 255, 255))
-                cv.circle(X0 + x, Y0 + y, self.r, fill=col)
+                cv.circle(X0 + x, Y0 + y, self.r + 7, fill=(12, 12, 20))
+                cv.circle(X0 + x, Y0 + y, self.r + 4, fill=(255, 255, 255))
+                cv.ball(X0 + x, Y0 + y, self.r, lerp_color(col, (255, 255, 255), 0.25))
             cv.rect(X0 - 4, Y0 - 4, X0 + ARENA + 4, Y0 + ARENA + 4, outline=(230, 230, 240), width=3,
                     radius=6)
             # 점유율 바
@@ -155,7 +156,7 @@ class ColorBattle:
                 if s[k] > 0.08:
                     cv.text(x + w / 2, by + bh / 2, f"{s[k] * 100:.0f}%", 28, fill=(10, 10, 15))
                 x += w
-            cv.text(CX, 300, self.hook, 60, stroke=3)
+            hook(cv, t, self.hook, y=300)
             # 타이머 / 결과
             remain = max(0.0, self.duration - t)
             if not over:

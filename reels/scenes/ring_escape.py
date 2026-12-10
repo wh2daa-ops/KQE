@@ -9,13 +9,13 @@ import math
 
 import numpy as np
 
-from ..common import (CX, CY, FPS, Audio, Canvas, angle_diff, deg, ease_out, hsv,
+from ..common import (CX, CY, FPS, Audio, Canvas, angle_diff, deg, ease_back, ease_out, hook, hsv,
                       lerp_color, note_freq, BG)
 
 SUB = 8                 # 프레임당 물리 서브스텝
 GRAV = 1100.0
 MAX_SPEED = 2300.0
-TAIL = 2.5              # 탈출 후 여운(초)
+TAIL = 2.2              # 탈출 후 여운(초)
 
 
 class RingEscape:
@@ -26,13 +26,13 @@ class RingEscape:
     def __init__(self, seed: int):
         rng = np.random.default_rng(seed)
         self.rng = rng
-        self.n_rings = int(rng.integers(12, 17))
+        self.n_rings = int(rng.integers(10, 14))
         self.r_in, self.r_out = 95.0, 450.0
         self.radii = np.linspace(self.r_in, self.r_out, self.n_rings)
         self.thick = 9.0
         self.gap = float(rng.uniform(42, 56))                 # 틈 각도
         self.phase0 = rng.uniform(0, 360, self.n_rings)
-        sp = rng.uniform(55, 120, self.n_rings)
+        sp = rng.uniform(80, 150, self.n_rings)
         self.speed = sp * np.where(np.arange(self.n_rings) % 2 == 0, 1, -1)
         self.hue0 = float(rng.uniform(0, 1))
         self.ball_r = 15.0
@@ -91,7 +91,7 @@ class RingEscape:
                             bounces += 1
                             pitch = (inner * 2 + bounces % 6)
                             self.audio.add(t, "pluck", note_freq(pitch % 20, 196.0),
-                                           0.55, min_gap=0.05)
+                                           0.55, min_gap=0.05, pan=pos[0] / 450)
                         pos[:] = n * (R - self.ball_r)
                 if passing:
                     dist = math.hypot(*pos)
@@ -116,7 +116,7 @@ class RingEscape:
         self.bounces = bounces
         dur = f / FPS
         # 흥미 조건: 시간 안에 탈출, 너무 빠르지 않게
-        return escape_frame is not None and 20 <= escape_frame / FPS <= 50
+        return escape_frame is not None and 13 <= escape_frame / FPS <= 26.5
 
     # ------------------------------------------------------------ render
     def _particles(self, cv: Canvas, f: int):
@@ -153,19 +153,21 @@ class RingEscape:
             # 꼬리 + 공
             bx, by = CX + pos[0], CY + pos[1]
             trail.append((bx, by))
-            trail = trail[-14:]
+            trail = trail[-26:]
             bcol = (255, 255, 255)
             for k, (tx, ty) in enumerate(trail[:-1]):
                 kk = (k + 1) / len(trail)
                 cv.circle(tx, ty, self.ball_r * (0.35 + 0.6 * kk),
                           fill=lerp_color(BG, self.ring_color(min(inner, self.n_rings - 1)), kk * 0.8))
-            cv.circle(bx, by, self.ball_r + 6, fill=lerp_color(bcol, BG, 0.75))
-            cv.circle(bx, by, self.ball_r, fill=bcol)
+            cv.ball(bx, by, self.ball_r + 2,
+                    lerp_color(self.ring_color(min(inner, self.n_rings - 1)), bcol, 0.55), glow=True)
             # UI
             left = self.n_rings - inner
-            cv.text(CX, 330, self.hook, 60, stroke=3)
+            hook(cv, t, self.hook)
             if self.escape_frame is None or f < self.escape_frame:
-                cv.text(CX, 1520, str(left), 120, fill=self.ring_color(inner), stroke=4)
+                last = max([bf for bf, *_ in self.breaks if bf <= f], default=-999)
+                bump = 1 + 0.35 * (1 - ease_out((f - last) / (0.25 * FPS)))
+                cv.text(CX, 1520, str(left), 120 * bump, fill=self.ring_color(inner), stroke=4)
                 cv.text(CX, 1600, "rings left", 40, fill=(180, 180, 200))
             else:
                 k = ease_out((f - self.escape_frame) / (0.5 * FPS))

@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from ..common import CX, FPS, Audio, Canvas, hsv, lerp_color, note_freq, BG
+from ..common import CX, FPS, Audio, Canvas, hook, hsv, lerp_color, note_freq, BG
 
 PIVOT_Y = 430
 HOLD = 1.0
@@ -24,8 +24,8 @@ class PendulumWave:
     def __init__(self, seed: int):
         rng = np.random.default_rng(seed)
         self.n = int(rng.integers(16, 25))
-        self.cycle = float(rng.choice([28.0, 32.0, 36.0]))     # 모두 다시 맞춰지는 시간
-        n0 = int(rng.integers(16, 22))
+        self.cycle = float(rng.choice([24.0, 26.0, 28.0]))     # 모두 다시 맞춰지는 시간
+        n0 = int(rng.integers(14, 19))
         # 진자 k는 cycle 동안 (n0 + k)번 왕복 → cycle 시점에 정확히 정렬
         self.periods = [self.cycle / (n0 + k) for k in range(self.n)]
         T0 = self.periods[0]
@@ -47,7 +47,7 @@ class PendulumWave:
                 t = T / 4 + m * T / 2
                 if t > self.cycle:
                     break
-                self.audio.add(t, "pluck", note_freq(k, 196.0), 0.16)
+                self.audio.add(t, "pluck", note_freq(k, 196.0), 0.16, pan=(k / self.n) * 1.2 - 0.6)
                 m += 1
         self.audio.add(self.cycle, "chord", 261.6, 0.7)
         self.n_frames = int((self.cycle + HOLD) * FPS)
@@ -68,9 +68,9 @@ class PendulumWave:
                 th = self.angle(k, t)
                 x, y = CX + L * math.sin(th), PIVOT_Y + L * math.cos(th)
                 cv.d.line([(CX * 2, PIVOT_Y * 2), (x * 2, y * 2)], fill=lerp_color(BG, col, 0.35), width=2)
-                cv.circle(x, y, 18, fill=col)
+                cv.ball(x, y, 19, col, glow=True)
             cv.circle(CX, PIVOT_Y, 10, fill=(235, 235, 245))
-            cv.text(CX, 300, self.hook, 58, stroke=3)
+            hook(cv, f / FPS, self.hook, y=300)
             remain = self.cycle - t
             if remain > 0:
                 cv.text(CX, 1640, f"{remain:4.1f}", 56, fill=(190, 190, 210))

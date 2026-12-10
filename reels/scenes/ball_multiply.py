@@ -9,11 +9,11 @@ import math
 
 import numpy as np
 
-from ..common import CX, CY, FPS, Audio, Canvas, angle_diff, deg, ease_out, hsv, lerp_color, note_freq, BG
+from ..common import CX, CY, FPS, Audio, Canvas, angle_diff, deg, ease_out, hook, hsv, lerp_color, note_freq, BG
 
 SUB = 4
 GRAV = 1000.0
-TAIL = 3.0
+TAIL = 2.2
 
 
 class BallMultiply:
@@ -25,10 +25,10 @@ class BallMultiply:
         self.rng = np.random.default_rng(seed)
         self.R = 430.0
         self.r = 11.0
-        self.gap = float(self.rng.uniform(50, 64))
+        self.gap = float(self.rng.uniform(58, 72))
         self.rot = float(self.rng.uniform(70, 110)) * self.rng.choice([-1, 1])
         self.phase = float(self.rng.uniform(0, 360))
-        self.target = int(self.rng.choice([150, 200, 256]))
+        self.target = int(self.rng.choice([100, 128, 150]))
         self.hue0 = float(self.rng.uniform(0, 1))
         self.hook = "1 escape = 2 new balls"
         self.caption = (f"Every ball that escapes spawns 2 more… can it reach {self.target}? 🤯\n"
@@ -72,8 +72,8 @@ class BallMultiply:
                                         keep.append(self._spawn(made))
                                         made += 1
                                     n_in = len(keep) + len(inside)
-                                    self.audio.add(t, "pluck", note_freq(min(made // 6, 22), 196.0),
-                                                   0.5, min_gap=0.05, key="esc")
+                                    self.audio.add(t, "pluck", note_freq(min(made // 5, 22), 196.0),
+                                                   0.5, min_gap=0.05, key="esc", pan=b[0] / 430)
                                     continue
                             else:
                                 nx, ny = b[0] / d, b[1] / d
@@ -86,7 +86,7 @@ class BallMultiply:
                                 b[0], b[1] = nx * (self.R - self.r), ny * (self.R - self.r)
                         keep.append(b)
                     inside = keep
-                    if len(inside) >= self.target:
+                    if len(inside) >= self.target and burst is None:
                         burst = f
                         self.audio.add(t, "pop", 80.0, 1.0)
                         self.audio.add(t + 0.1, "win", 261.6, 0.9)
@@ -115,8 +115,8 @@ class BallMultiply:
                 break
         self.burst = burst
         self.n_frames = f
-        return (burst is not None and 25 <= burst / FPS <= 48
-                and self.states[5 * FPS][2] >= 3)   # 첫 5초 안에 증식이 시작돼야 함
+        return (burst is not None and 14 <= burst / FPS <= 27
+                and self.states[4 * FPS][2] >= 3)   # 첫 5초 안에 증식이 시작돼야 함
 
     def frames(self):
         for f in range(self.n_frames):
@@ -129,8 +129,8 @@ class BallMultiply:
             for x, y, i in falling:
                 cv.circle(CX + x, CY + y, self.r, fill=lerp_color(hsv(self.hue0 + i * 0.013), BG, 0.35))
             for x, y, i in inside:
-                cv.circle(CX + x, CY + y, self.r, fill=hsv(self.hue0 + i * 0.013))
-            cv.text(CX, 330, self.hook, 58, stroke=3)
+                cv.ball(CX + x, CY + y, self.r + 1, hsv(self.hue0 + i * 0.013))
+            hook(cv, t, self.hook)
             if self.burst is None or f < self.burst:
                 k = n / self.target
                 cv.text(CX, 1530, f"{n}", 120, fill=hsv(self.hue0 + n / 300), stroke=4)

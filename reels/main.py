@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-from .common import FPS, encode
+from .common import FPS, encode, postprocess
 from .scenes.ball_multiply import BallMultiply
 from .scenes.color_battle import ColorBattle
 from .scenes.growing_ball import GrowingBall
@@ -26,13 +26,16 @@ SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply
 ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "pendulum_wave"]
 
 
-def pick_scene(name: str | None, day: dt.date, seed: int | None, tries: int = 80):
+MAX_SEC = 29.5   # 릴스 30초 이내
+
+
+def pick_scene(name: str | None, day: dt.date, seed: int | None, tries: int = 150):
     name = name or ROTATION[day.toordinal() % len(ROTATION)]
     cls = SCENES[name]
     base = seed if seed is not None else int(day.strftime("%Y%m%d")) * 100
     for k in range(tries):
         sc = cls(base + k)
-        if sc.simulate():
+        if sc.simulate() and sc.n_frames / FPS <= MAX_SEC:
             return sc, base + k
     raise RuntimeError(f"{name}: 조건을 만족하는 시드를 찾지 못했습니다")
 
@@ -59,7 +62,8 @@ def main(argv=None) -> int:
     out_dir = Path(a.out)
     stem = f"{day:%Y%m%d}_{sc.name}_{seed}"
     audio = sc.audio.render(sec)
-    video = encode(sc.frames(), audio, out_dir / f"{stem}.mp4", sc.n_frames)
+    frames = postprocess(sc.frames(), sc.audio.events)
+    video = encode(frames, audio, out_dir / f"{stem}.mp4", sc.n_frames)
     caption = build_caption(sc)
     (out_dir / f"{stem}.txt").write_text(caption, encoding="utf-8")
     print(f"[main] 영상 저장: {video} ({time.time() - t0:.0f}s 소요)")

@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from ..common import FPS, Audio, Canvas, ease_out, lerp_color, note_freq, BG
+from ..common import FPS, Audio, Canvas, ease_out, hook, lerp_color, note_freq, BG
 
 SUB = 8
 GRAV = 1150.0
@@ -17,7 +17,7 @@ R = 20.0
 WALL_L, WALL_R = 40.0, 1040.0
 FINISH_Y = 4720.0
 FLOOR_Y = 4920.0
-TAIL = 3.5
+TAIL = 2.5
 
 MARBLES = [
     ("RED", (255, 75, 85)), ("ORANGE", (255, 150, 50)), ("YELLOW", (255, 225, 70)),
@@ -135,7 +135,7 @@ class MarbleRace:
                                 v[1] -= 1.55 * vn * ny
                                 if -vn > 120:
                                     self.audio.add(t, "pluck", note_freq(i + 4, 196.0), 0.3,
-                                                   min_gap=0.09, key=f"p{i}")
+                                                   min_gap=0.09, key=f"p{i}", pan=p[0] / 540 - 1)
                     if finish[i] is None and p[1] > FINISH_Y:
                         finish[i] = t
                         place = sum(x is not None for x in finish)
@@ -167,10 +167,12 @@ class MarbleRace:
             self.ranks.append(order)
             run = [P[i][1] for i in range(8) if finish[i] is None]
             target = max(run) if run else FINISH_Y
-            cam += (min(max(target, 600.0), 4270.0) - cam) * 0.12
+            cam += (min(max(target, 600.0), 4270.0) - cam) * 0.07
             self.states.append(([tuple(p) for p in P], cam, list(finish)))
             f += 1
-            if done is None and all(x is not None for x in finish):
+            first = min((x for x in finish if x is not None), default=None)
+            if done is None and (all(x is not None for x in finish)
+                                 or (first is not None and t0 - first > 3.0)):
                 done = f
             if done is not None and f - done > TAIL * FPS:
                 break
@@ -178,12 +180,12 @@ class MarbleRace:
                 break
         self.finish = finish
         self.n_frames = f
-        if any(x is None for x in finish):
+        fin = sorted(x for x in finish if x is not None)
+        if len(fin) < 2:
             return False
-        fin = sorted(finish)
         leaders = [r[0] for r in self.ranks[int(2.5 * FPS):]]
         self.lead_changes = sum(1 for a, b in zip(leaders, leaders[1:]) if a != b)
-        return 16 <= fin[0] <= 45 and fin[1] - fin[0] < 1.0 and self.lead_changes >= 3
+        return 14 <= fin[0] <= 23 and fin[1] - fin[0] < 1.0 and self.lead_changes >= 3
 
     def frames(self):
         for f in range(self.n_frames):
@@ -221,18 +223,17 @@ class MarbleRace:
                     cv.circle(px, py + off, 10, fill=(150, 150, 185))
             for i, (x, y) in enumerate(P):
                 col = MARBLES[i][1]
-                cv.circle(x, y + off, R + 3, fill=lerp_color(col, (255, 255, 255), 0.55))
-                cv.circle(x, y + off, R, fill=col)
+                cv.ball(x, y + off, R, col, glow=True)
             # 상단 순위표
             order = self.ranks[f]
             cv.rect(0, 0, 1080, 320, fill=(10, 9, 20))
             cv.rect(60, 180, 1020, 300, fill=(26, 22, 50), radius=24)
             for k, i in enumerate(order):
                 x = 120 + k * 120
-                cv.circle(x, 225, 24, fill=MARBLES[i][1])
+                cv.ball(x, 225, 24, MARBLES[i][1])
                 cv.text(x, 278, f"{k + 1}", 30, fill=(220, 220, 235))
             if t < 3.5:
-                cv.text(540, 380, self.hook, 62, stroke=4)
+                hook(cv, t, self.hook, y=380)
             nf = sum(x is not None for x in finish)
             if nf:
                 w = min(order, key=lambda i: finish[i] if finish[i] is not None else 1e9)
