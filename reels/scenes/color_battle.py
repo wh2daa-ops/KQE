@@ -59,6 +59,8 @@ class ColorBattle:
         g = self.grid0.copy()
         balls = [b[:] for b in self.balls]
         self.audio = Audio()
+        self.popups = []
+        leader, last_pop = None, -9.0
         self.grids, self.pos, self.shares = [], [], []
         n_frames = int(self.duration * FPS)
         flips = 0
@@ -105,6 +107,11 @@ class ColorBattle:
             self.grids.append(g.copy())
             self.pos.append([(b[0], b[1]) for b in balls])
             self.shares.append(counts / counts.sum())
+            lead = int(np.argmax(counts))
+            if leader is not None and lead != leader and t > 2.5 and t - last_pop > 1.2 and t < self.duration - 0.5:
+                self.popups.append((t, CX, Y0 + ARENA / 2, f"{TEAMS[lead][0]} LEADS!", TEAMS[lead][1]))
+                last_pop = t
+            leader = lead
             # 마지막 5초 카운트다운
             if t >= self.duration - 5 and f % FPS == 0:
                 self.audio.add(t, "tick", 1200.0, 0.5)

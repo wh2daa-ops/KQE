@@ -48,6 +48,8 @@ class BallMultiply:
         falling = []       # 빠져나간 공 (화면 밖으로 떨어짐)
         made = 1
         self.audio = Audio()
+        self.popups = []
+        last_pop = -9.0
         self.states = []
         burst = None
         f = 0
@@ -71,7 +73,10 @@ class BallMultiply:
                                     for _ in range(2):
                                         keep.append(self._spawn(made))
                                         made += 1
-                                    n_in = len(keep) + len(inside)
+                                    if t - last_pop > 0.12:
+                                        last_pop = t
+                                        self.popups.append((t, CX + b[0] * 1.05, CY + b[1] * 1.05, "+2",
+                                                            hsv(self.hue0 + b[4] * 0.013, 0.5, 1.0)))
                                     self.audio.add(t, "pluck", note_freq(min(made // 5, 22), 196.0),
                                                    0.5, min_gap=0.05, key="esc", pan=b[0] / 430)
                                     continue

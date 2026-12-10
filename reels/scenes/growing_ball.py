@@ -38,6 +38,8 @@ class GrowingBall:
         r = self.r0
         bounces = 0
         self.audio = Audio()
+        self.popups = []
+        marks = [(0.25, "25%!"), (0.5, "HALF WAY!"), (0.75, "75%!"), (0.9, "ALMOST!")]
         self.states = []
         pop = None
         f = 0
@@ -61,6 +63,10 @@ class GrowingBall:
                             vel *= max(1.0, 700 / max(sp, 1))
                             bounces += 1
                             r = min(self.R, r * self.grow)
+                            while marks and (r / self.R) ** 2 >= marks[0][0]:
+                                self.popups.append((t, CX + pos[0], CY + pos[1] - r - 30, marks[0][1],
+                                                    hsv(self.hue0 + bounces * 0.037, 0.6, 1.0)))
+                                marks.pop(0)
                             self.audio.add(t, "pluck", note_freq(min(bounces, 24), 130.8), 0.6,
                                            min_gap=0.03, pan=pos[0] / 440)
                             if r >= self.R - 6:

@@ -98,6 +98,8 @@ class MarbleRace:
         V = [[self.rng.uniform(-30, 30), 0.0] for _ in P]
         finish = [None] * 8
         self.audio = Audio()
+        self.popups = []
+        prev_lead, last_pop = None, -9.0
         self.states = []
         self.ranks = []
         cam = 600.0
@@ -139,6 +141,8 @@ class MarbleRace:
                     if finish[i] is None and p[1] > FINISH_Y:
                         finish[i] = t
                         place = sum(x is not None for x in finish)
+                        if place == 2 and t - min(x for x in finish if x is not None) < 0.35:
+                            self.popups.append((t, 540, 1000, "PHOTO FINISH!", (255, 230, 120)))
                         if place == 1:
                             self.audio.add(t, "win", 261.6, 0.9)
                         else:
@@ -165,6 +169,11 @@ class MarbleRace:
             # 순위: 완주자는 완주 시간 순, 나머지는 더 아래(y가 큰) 순
             order = sorted(range(8), key=lambda i: (0, finish[i]) if finish[i] is not None else (1, -P[i][1]))
             self.ranks.append(order)
+            if prev_lead is not None and order[0] != prev_lead and t0 > 3.0 and t0 - last_pop > 1.0 \
+                    and all(x is None for x in finish):
+                self.popups.append((t0, 540, 420, "NEW LEADER!", MARBLES[order[0]][1]))
+                last_pop = t0
+            prev_lead = order[0]
             run = [P[i][1] for i in range(8) if finish[i] is None]
             target = max(run) if run else FINISH_Y
             cam += (min(max(target, 600.0), 4270.0) - cam) * 0.07

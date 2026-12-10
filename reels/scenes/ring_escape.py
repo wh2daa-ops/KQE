@@ -55,6 +55,8 @@ class RingEscape:
         inner = 0                     # 가장 안쪽 살아있는 고리
         passing = False
         self.audio = Audio()
+        self.popups = []
+        words = ["NICE!", "WOW!", "GREAT!", "PERFECT!", "INSANE!", "CLEAN!"]
         self.states = []              # 프레임별 (pos, inner, trail 위치)
         self.breaks = []              # (frame, ring index, gap angle)
         bounces = 0
@@ -97,6 +99,10 @@ class RingEscape:
                     dist = math.hypot(*pos)
                     if dist - self.ball_r > self.radii[inner] + self.thick / 2:
                         self.breaks.append((f, inner, self.gap_angle(inner, t)))
+                        left = self.n_rings - inner - 1
+                        if left > 0:
+                            txt = "LAST ONE!" if left == 1 else "ALMOST!" if left == 2 else words[inner % len(words)]
+                            self.popups.append((t, CX + pos[0], CY + pos[1] - 50, txt, self.ring_color(inner)))
                         self.audio.add(t, "chord", note_freq(inner * 2 % 15, 220.0), 0.6)
                         inner += 1
                         passing = False

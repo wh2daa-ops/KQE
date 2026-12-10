@@ -17,6 +17,7 @@ HOLD = 1.0
 
 
 class PendulumWave:
+    melody_ok = False   # 진자마다 고유음이 핵심이라 멜로디로 바꾸지 않음
     name = "pendulum_wave"
     hashtags = ["#satisfying", "#pendulumwave", "#physics", "#oddlysatisfying", "#hypnotic",
                 "#relaxing", "#asmr", "#fyp", "#reels", "#viral"]
@@ -50,6 +51,7 @@ class PendulumWave:
                 self.audio.add(t, "pluck", note_freq(k, 196.0), 0.16, pan=(k / self.n) * 1.2 - 0.6)
                 m += 1
         self.audio.add(self.cycle, "chord", 261.6, 0.7)
+        self.popups = [(self.cycle, CX, 1600, "PERFECT SYNC!", (255, 230, 120))]
         self.n_frames = int((self.cycle + HOLD) * FPS)
         return True
 

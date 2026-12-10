@@ -162,11 +162,78 @@ def hook(cv: "Canvas", t: float, s: str, y: float = 330, size: float = 62):
         cv.text(CX, y, s, size * k, stroke=4)
 
 
-def postprocess(frames, events, glow: float = 0.55):
-    """블룸(글로우) + 큰 사건(화음·팡·승리) 때 화면 흔들림과 섬광."""
+_vignette: dict = {}
+
+
+def _red_vignette() -> Image.Image:
+    if "v" not in _vignette:
+        yy, xx = np.mgrid[0:H // 4, 0:W // 4].astype(np.float32)
+        d = np.sqrt(((xx - W / 8) / (W / 8)) ** 2 + ((yy - H / 8) / (H / 8)) ** 2)
+        k = np.clip((d - 0.75) / 0.55, 0, 1) ** 2
+        arr = (k[..., None] * np.array([255, 30, 50], np.float32)).astype(np.uint8)
+        _vignette["v"] = Image.fromarray(arr, "RGB").resize((W, H), Image.BILINEAR)
+    return _vignette["v"]
+
+
+CONFETTI_COLORS = [(255, 80, 90), (255, 200, 60), (80, 220, 120), (70, 160, 255), (200, 110, 255), (255, 255, 255)]
+
+
+def _confetti(draw: ImageDraw.ImageDraw, age: float, seed: int = 5):
+    rng = np.random.default_rng(seed)
+    for k in range(170):
+        side = k % 2
+        x0 = -20 if side == 0 else W + 20
+        y0 = rng.uniform(H * 0.45, H * 0.75)
+        vx = rng.uniform(500, 1300) * (1 if side == 0 else -1)
+        vy = rng.uniform(-1900, -900)
+        delay = rng.uniform(0, 0.25)
+        a = age - delay
+        if a <= 0:
+            continue
+        drag = (1 - math.exp(-a * 1.6)) / 1.6
+        x = x0 + vx * drag
+        y = y0 + vy * drag + 700 * a * a
+        if y > H + 40:
+            continue
+        w, h = rng.uniform(10, 18), rng.uniform(5, 9)
+        ang = rng.uniform(0, 6.28) + a * rng.uniform(4, 12)
+        flip = abs(math.cos(a * rng.uniform(5, 11)))
+        c, sn = math.cos(ang), math.sin(ang)
+        pts = [(x + c * dx - sn * dy * flip, y + sn * dx + c * dy * flip)
+               for dx, dy in ((-w, -h), (w, -h), (w, h), (-w, h))]
+        draw.polygon(pts, fill=CONFETTI_COLORS[k % len(CONFETTI_COLORS)])
+
+
+def _popups(img: Image.Image, t: float, popups) -> Image.Image:
+    act = [p for p in popups if 0 <= t - p[0] < 0.9]
+    if not act:
+        return img
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for t0, x, y, text, col in act:
+        a = t - t0
+        scale = ease_back(a / 0.22)
+        alpha = int(255 * max(0.0, min(1.0, (0.9 - a) / 0.3)))
+        size = max(8, int(64 * scale))
+        x = max(160, min(W - 160, x))
+        d.text((x, y - 90 * ease_out(a / 0.9)), text, font=font(size), anchor="mm",
+               fill=tuple(col) + (alpha,), stroke_width=5, stroke_fill=(0, 0, 0, alpha))
+    out = img.convert("RGBA")
+    out.alpha_composite(layer)
+    return out.convert("RGB")
+
+
+def postprocess(frames, audio: "Audio", popups=(), glow: float = 0.55):
+    """블룸 + 비트에 맞춘 줌 펀치 + 빌드업 붉은 비네트 + 드롭 순간 섬광·흔들림·컨페티 + 팝업 문구."""
+    events = audio.events
     impacts = [(t, {"chord": 0.5, "pop": 1.0, "win": 0.6}[k]) for t, k, *_ in events
                if k in ("chord", "pop", "win")]
+    kicks = getattr(audio, "kicks", [])
+    climax = getattr(audio, "climax", None)
+    build = getattr(audio, "build_start", None)
     lut = [int(v * glow) for v in range(256)] * 3
+    vig = _red_vignette()
+    ki = 0
     for f, fr in enumerate(frames):
         t = f / FPS
         shake = flash = 0.0
@@ -176,8 +243,30 @@ def postprocess(frames, events, glow: float = 0.55):
                 flash += st * math.exp(-(t - ti) * 18)
         small = fr.resize((W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(5))
         fr = ImageChops.screen(fr, small.resize((W, H), Image.BILINEAR).point(lut))
+        # 빌드업: 박자마다 붉은 테두리가 점점 진하게
+        if build is not None and climax is not None and build <= t < climax:
+            prog = (t - build) / (climax - build)
+            beat_ph = ((t - build) * 2.133) % 1
+            k = (0.12 + 0.43 * prog) * (0.45 + 0.55 * math.exp(-beat_ph * 5))
+            fr = ImageChops.screen(fr, vig.point([int(v * k) for v in range(256)] * 3))
+        # 킥마다 살짝 줌 (드롭 이후 더 크게)
+        while ki + 1 < len(kicks) and kicks[ki + 1] <= t:
+            ki += 1
+        zoom = 0.0
+        if kicks and kicks[ki] <= t:
+            big = climax is not None and t >= climax
+            zoom = (0.028 if big else 0.012) * math.exp(-(t - kicks[ki]) * 9)
+        if climax is not None and 0 <= t - climax < 0.5:
+            zoom += 0.07 * math.exp(-(t - climax) * 6)
+        if zoom > 0.002:
+            cw, ch = W / (1 + zoom), H / (1 + zoom)
+            fr = fr.resize((W, H), Image.BILINEAR,
+                           box=((W - cw) / 2, (H - ch) / 2, (W + cw) / 2, (H + ch) / 2))
+        if climax is not None and 0 <= t - climax < 3.2:
+            _confetti(ImageDraw.Draw(fr), t - climax)
+        fr = _popups(fr, t, popups)
         if flash > 0.02:
-            fr = Image.blend(fr, Image.new("RGB", (W, H), (255, 255, 255)), min(0.28, flash * 0.22))
+            fr = Image.blend(fr, Image.new("RGB", (W, H), (255, 255, 255)), min(0.3, flash * 0.24))
         if shake > 0.03:
             a = 18 * min(shake, 1.5)
             dx, dy = int(a * math.sin(t * 91)), int(a * math.cos(t * 77))
@@ -212,12 +301,27 @@ class Audio:
         self._last[k] = t
         self.events.append((t, kind, freq, vol, max(-1.0, min(1.0, pan))))
 
-    def render(self, duration: float, drone: float | None = 110.0) -> np.ndarray:
+    def climax_time(self) -> float | None:
+        ev = sorted(self.events)
+        for t, k, *_ in ev:
+            if k in ("win", "pop"):
+                return t
+        chords = [t for t, k, *_ in ev if k == "chord"]
+        return chords[-1] if chords else None
+
+    def render(self, duration: float, melody: list[int] | None = None, music: bool = True) -> np.ndarray:
+        from .music import build_track, lead_voice, midi_freq
+
         n = int(duration * SR) + 2 * SR
         L = np.zeros(n, np.float32)
         Rt = np.zeros(n, np.float32)
-        for t0, kind, f, vol, pan in self.events:
-            snd = _voice(kind, f) * vol
+        mi = 0
+        for t0, kind, f, vol, pan in sorted(self.events):
+            if melody and kind == "pluck":
+                snd = lead_voice(round(midi_freq(melody[mi % len(melody)]), 2)) * (0.55 + 0.6 * vol)
+                mi += 1
+            else:
+                snd = _voice(kind, f) * vol
             i = int(t0 * SR)
             j = min(n, i + len(snd))
             if i >= n:
@@ -225,22 +329,24 @@ class Audio:
             a = (pan + 1) * math.pi / 4
             L[i:j] += snd[: j - i] * math.cos(a) * 1.41
             Rt[i:j] += snd[: j - i] * math.sin(a) * 1.41
-        t = np.arange(n) / SR
-        if drone:
-            lfo = 0.5 + 0.5 * np.sin(2 * np.pi * 0.12 * t)
-            pad = (np.sin(2 * np.pi * drone * t) + 0.5 * np.sin(2 * np.pi * drone * 1.5 * t)
-                   + 0.25 * np.sin(2 * np.pi * drone * 2.0 * t + 0.7)) * (0.022 + 0.018 * lfo)
-            fade = np.clip(np.minimum(t / 1.0, (duration - t) / 1.2), 0, 1)
-            L += (pad * fade).astype(np.float32)
-            Rt += (np.roll(pad, 300) * fade).astype(np.float32)
-        # 잔향 (지수 감쇠 노이즈 임펄스 응답, 좌우 다른 IR)
-        L = L + 0.32 * _reverb(L, 11)
-        Rt = Rt + 0.32 * _reverb(Rt, 23)
+        self.notes_played = mi
+        L = L + 0.3 * _reverb(L, 11)
+        Rt = Rt + 0.3 * _reverb(Rt, 23)
         m = int(duration * SR)
-        L, Rt = L[:m], Rt[:m]
-        fade_out = np.clip((duration - t[:m]) / 0.4, 0, 1)
-        out = np.stack([L, Rt], 1) * fade_out[:, None]
-        out = np.tanh(out * 1.1) * 0.92
+        out = np.stack([L[:m], Rt[:m]], 1)
+        self.kicks, self.climax, self.build_start = [], None, None
+        if music:
+            climax = self.climax_time() or duration * 0.75
+            track, kicks, build = build_track(duration, climax)
+            # 드롭 전에는 음악을 낮게, 빌드업에서 올리고, 드롭에서 최대로
+            tt = np.arange(m) / SR
+            g = np.where(tt < build, 0.55,
+                         np.where(tt < climax, 0.55 + 0.3 * (tt - build) / max(climax - build, 1e-6), 1.0))
+            out = out * 0.85 + track[:m] * (g * 0.8)[:, None]
+            self.kicks, self.climax, self.build_start = kicks, climax, build
+        t = np.arange(m) / SR
+        out *= np.clip((duration - t) / 0.4, 0, 1)[:, None]
+        out = np.tanh(out * 1.05) * 0.93
         return (out * 32767).astype(np.int16)
 
 

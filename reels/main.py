@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from .common import FPS, encode, postprocess
+from .music import MELODIES
 from .scenes.ball_multiply import BallMultiply
 from .scenes.color_battle import ColorBattle
 from .scenes.growing_ball import GrowingBall
@@ -40,8 +41,17 @@ def pick_scene(name: str | None, day: dt.date, seed: int | None, tries: int = 15
     raise RuntimeError(f"{name}: 조건을 만족하는 시드를 찾지 못했습니다")
 
 
-def build_caption(sc) -> str:
-    return f"{sc.caption}\n\n{' '.join(sc.hashtags)}"
+def pick_melody(sc, day: dt.date, name: str | None) -> str | None:
+    if not getattr(sc, "melody_ok", True):
+        return None
+    titles = list(MELODIES)
+    return name or titles[(day.toordinal() // 2) % len(titles)]
+
+
+def build_caption(sc, song: str | None) -> str:
+    music = f"\n🎵 Every bounce plays the next note of {song}" if song else ""
+    tags = sc.hashtags + ["#ballmusic", "#satisfyingmusic"] if song else sc.hashtags
+    return f"{sc.caption}{music}\n\n{' '.join(tags)}"
 
 
 def main(argv=None) -> int:
@@ -49,6 +59,8 @@ def main(argv=None) -> int:
     ap.add_argument("--scene", choices=list(SCENES), help="장면 (기본: 날짜별 순환)")
     ap.add_argument("--seed", type=int, help="시드 고정")
     ap.add_argument("--date", help="기준 날짜 YYYY-MM-DD (기본: 오늘 UTC)")
+    ap.add_argument("--melody", choices=list(MELODIES), help="공 튀는 소리로 연주할 곡 (기본: 날짜별 순환)")
+    ap.add_argument("--no-music", action="store_true", help="배경 비트 끄기")
     ap.add_argument("--no-upload", action="store_true", help="업로드하지 않음")
     ap.add_argument("--out", default="output", help="출력 폴더")
     a = ap.parse_args(argv)
@@ -61,10 +73,12 @@ def main(argv=None) -> int:
 
     out_dir = Path(a.out)
     stem = f"{day:%Y%m%d}_{sc.name}_{seed}"
-    audio = sc.audio.render(sec)
-    frames = postprocess(sc.frames(), sc.audio.events)
+    song = pick_melody(sc, day, a.melody)
+    audio = sc.audio.render(sec, melody=MELODIES[song] if song else None, music=not a.no_music)
+    print(f"[main] melody={song} climax={sc.audio.climax}")
+    frames = postprocess(sc.frames(), sc.audio, getattr(sc, "popups", []))
     video = encode(frames, audio, out_dir / f"{stem}.mp4", sc.n_frames)
-    caption = build_caption(sc)
+    caption = build_caption(sc, song)
     (out_dir / f"{stem}.txt").write_text(caption, encoding="utf-8")
     print(f"[main] 영상 저장: {video} ({time.time() - t0:.0f}s 소요)")
 
