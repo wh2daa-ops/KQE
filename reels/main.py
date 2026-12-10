@@ -22,14 +22,15 @@ from .scenes.ball_multiply import BallMultiply
 from .scenes.butterfly import Butterfly
 from .scenes.chaos_game import ChaosGame
 from .scenes.color_battle import ColorBattle
+from .scenes.sky_runner import SkyRunner
 from .scenes.growing_ball import GrowingBall
 from .scenes.marble_race import MarbleRace
 from .scenes.pendulum_wave import PendulumWave
 from .scenes.ring_escape import RingEscape
 from .scenes.string_web import StringWeb
 
-SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave, StringWeb, Butterfly, ChaosGame)}
-ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "pendulum_wave", "string_web", "butterfly", "chaos_game"]
+SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave, StringWeb, Butterfly, ChaosGame, SkyRunner)}
+ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "pendulum_wave", "string_web", "butterfly", "chaos_game", "sky_runner"]
 
 
 MAX_SEC = 29.5   # 릴스 30초 이내
