@@ -19,6 +19,7 @@ from pathlib import Path
 from .common import FPS, encode, postprocess
 from .music import MELODIES
 from .scenes.ball_multiply import BallMultiply
+from .scenes.butterfly import Butterfly
 from .scenes.color_battle import ColorBattle
 from .scenes.growing_ball import GrowingBall
 from .scenes.marble_race import MarbleRace
@@ -26,8 +27,8 @@ from .scenes.pendulum_wave import PendulumWave
 from .scenes.ring_escape import RingEscape
 from .scenes.string_web import StringWeb
 
-SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave, StringWeb)}
-ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "pendulum_wave", "string_web"]
+SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave, StringWeb, Butterfly)}
+ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "pendulum_wave", "string_web", "butterfly"]
 
 
 MAX_SEC = 29.5   # 릴스 30초 이내

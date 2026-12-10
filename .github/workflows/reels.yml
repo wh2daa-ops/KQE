@@ -8,7 +8,7 @@ on:
       scene:
         description: "장면 (비우면 날짜별 순환)"
         type: choice
-        options: ["", ring_escape, color_battle, growing_ball, ball_multiply, marble_race, pendulum_wave, string_web]
+        options: ["", ring_escape, color_battle, growing_ball, ball_multiply, marble_race, pendulum_wave, string_web, butterfly]
         default: ""
       upload:
         description: "업로드할지 (YouTube/Instagram, REELS_PLATFORMS 변수 기준)"
