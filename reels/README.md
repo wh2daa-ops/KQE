@@ -58,3 +58,21 @@ python -m reels.main --scene color_battle --no-upload  # 장면 지정
 ## 새 장면 추가
 `reels/scenes/`에 `name`, `hook`, `caption`, `hashtags`, `simulate() -> bool`, `frames()`, `audio`, `n_frames`를
 가진 클래스를 만들고 `main.py`의 `SCENES`/`ROTATION`에 등록하면 된다.
+
+## 유튜브 쇼츠 자동 업로드 설정
+1. Google Cloud Console에서 프로젝트 생성 → **YouTube Data API v3** 사용 설정
+2. OAuth 동의 화면: 외부(External), 본인 계정을 테스트 사용자로 추가.
+   장기 자동화라면 **게시 상태를 '프로덕션'으로** 바꿀 것 (테스트 상태의 리프레시 토큰은 7일 후 만료)
+3. 사용자 인증 정보 → OAuth 클라이언트 ID(웹 애플리케이션), 승인된 리디렉션 URI에
+   `https://developers.google.com/oauthplayground` 추가 → 클라이언트 ID/보안 비밀 확인
+4. https://developers.google.com/oauthplayground → 오른쪽 위 톱니바퀴에서 "Use your own OAuth credentials"에
+   3의 값 입력 → 범위 `https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly`
+   → 로그인 시 **채널(만물공작소) 선택** → 토큰 교환 → **Refresh token** 복사
+5. GitHub 저장소 Settings → Secrets and variables → Actions
+   - Secrets: `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`
+   - Variables: `YT_CHANNEL_HANDLE=@만물공작소-f6s` (다른 채널에 올라가는 사고 방지), `REELS_PLATFORMS=youtube`
+6. Actions 탭 → "Upload sample batch (6 Shorts)" 실행 → 샘플 6편 업로드.
+   매일 자동 업로드는 `reels.yml` (기본 브랜치에 있어야 예약 실행됨)
+
+> 감사(audit)를 받지 않은 Google Cloud 프로젝트에서 API로 올린 영상은 **비공개로 고정**된다.
+> YouTube Studio에서 직접 공개로 바꾸거나, YouTube API 서비스 감사를 신청해야 자동 공개된다.
