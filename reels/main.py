@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -54,6 +56,26 @@ def build_caption(sc, song: str | None) -> str:
     return f"{sc.caption}{music}\n\n{' '.join(tags)}"
 
 
+def build_title(sc, song: str | None) -> str:
+    title = sc.hook.rstrip(".…")
+    if song:
+        title += f" 🎵 {song}"
+    return f"{title} #shorts"
+
+
+def publish(video: Path, meta: dict, platforms: list[str]) -> None:
+    for pf in platforms:
+        if pf == "youtube":
+            from .youtube import check_channel, upload_short
+            check_channel(os.environ.get("YT_CHANNEL_HANDLE"))
+            upload_short(video, meta["title"], meta["description"], meta["tags"])
+        elif pf == "instagram":
+            from .instagram import upload_reel
+            upload_reel(video, meta["description"], thumb_offset_ms=meta["thumb_ms"])
+        else:
+            raise ValueError(f"알 수 없는 플랫폼: {pf}")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="대사 없는 시뮬레이션 릴스 자동 생성/업로드")
     ap.add_argument("--scene", choices=list(SCENES), help="장면 (기본: 날짜별 순환)")
@@ -63,6 +85,8 @@ def main(argv=None) -> int:
     ap.add_argument("--no-music", action="store_true", help="배경 비트 끄기")
     ap.add_argument("--no-upload", action="store_true", help="업로드하지 않음")
     ap.add_argument("--out", default="output", help="출력 폴더")
+    ap.add_argument("--platforms", default=os.environ.get("REELS_PLATFORMS", "youtube"),
+                    help="업로드할 곳, 쉼표로 구분: youtube,instagram (기본: REELS_PLATFORMS 또는 youtube)")
     a = ap.parse_args(argv)
 
     day = dt.date.fromisoformat(a.date) if a.date else dt.datetime.now(dt.timezone.utc).date()
@@ -80,12 +104,14 @@ def main(argv=None) -> int:
     video = encode(frames, audio, out_dir / f"{stem}.mp4", sc.n_frames)
     caption = build_caption(sc, song)
     (out_dir / f"{stem}.txt").write_text(caption, encoding="utf-8")
+    meta = {"title": build_title(sc, song), "description": caption,
+            "tags": sc.hashtags + (["ballmusic"] if song else []), "thumb_ms": int(sec * 0.45 * 1000)}
+    (out_dir / f"{stem}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[main] 영상 저장: {video} ({time.time() - t0:.0f}s 소요)")
 
     if a.no_upload:
         return 0
-    from .instagram import upload_reel
-    upload_reel(video, caption, thumb_offset_ms=int(sec * 0.45 * 1000))
+    publish(video, meta, [x.strip() for x in a.platforms.split(",") if x.strip()])
     return 0
 
 

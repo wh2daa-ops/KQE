@@ -11,7 +11,7 @@ on:
         options: ["", ring_escape, color_battle, growing_ball]
         default: ""
       upload:
-        description: "인스타그램에 업로드할지"
+        description: "업로드할지 (YouTube/Instagram, REELS_PLATFORMS 변수 기준)"
         type: boolean
         default: false
 
@@ -33,6 +33,11 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_GRAPH_HOST: ${{ vars.IG_GRAPH_HOST }}
+          REELS_PLATFORMS: ${{ vars.REELS_PLATFORMS || 'youtube' }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CHANNEL_HANDLE: ${{ vars.YT_CHANNEL_HANDLE }}
         run: |
           ARGS=""
           if [ -n "${{ inputs.scene }}" ]; then ARGS="--scene ${{ inputs.scene }}"; fi
