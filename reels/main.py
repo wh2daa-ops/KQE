@@ -15,12 +15,15 @@ import time
 from pathlib import Path
 
 from .common import FPS, encode
+from .scenes.ball_multiply import BallMultiply
 from .scenes.color_battle import ColorBattle
 from .scenes.growing_ball import GrowingBall
+from .scenes.marble_race import MarbleRace
+from .scenes.pendulum_wave import PendulumWave
 from .scenes.ring_escape import RingEscape
 
-SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall)}
-ROTATION = ["ring_escape", "color_battle", "growing_ball"]
+SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave)}
+ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "pendulum_wave"]
 
 
 def pick_scene(name: str | None, day: dt.date, seed: int | None, tries: int = 80):
