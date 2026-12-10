@@ -419,7 +419,8 @@ def encode(frames, audio: np.ndarray, out: Path, n_frames: int) -> Path:
                "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                "-i", str(wav), "-map", "0:v", "-map", "1:a",
                "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
-               "-profile:v", "high", "-c:a", "aac", "-b:a", "192k",
+               "-profile:v", "high", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000",
+               "-c:a", "aac", "-b:a", "192k",
                "-t", f"{n_frames / FPS:.3f}", "-movflags", "+faststart", str(out)]
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
         try:

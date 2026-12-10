@@ -20,6 +20,7 @@ from .common import FPS, encode, postprocess
 from .music import MELODIES
 from .scenes.ball_multiply import BallMultiply
 from .scenes.butterfly import Butterfly
+from .scenes.chaos_game import ChaosGame
 from .scenes.color_battle import ColorBattle
 from .scenes.growing_ball import GrowingBall
 from .scenes.marble_race import MarbleRace
@@ -27,8 +28,8 @@ from .scenes.pendulum_wave import PendulumWave
 from .scenes.ring_escape import RingEscape
 from .scenes.string_web import StringWeb
 
-SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave, StringWeb, Butterfly)}
-ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "pendulum_wave", "string_web", "butterfly"]
+SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave, StringWeb, Butterfly, ChaosGame)}
+ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "pendulum_wave", "string_web", "butterfly", "chaos_game"]
 
 
 MAX_SEC = 29.5   # 릴스 30초 이내
@@ -102,7 +103,7 @@ def main(argv=None) -> int:
     song = pick_melody(sc, day, a.melody)
     audio = sc.audio.render(sec, melody=MELODIES[song] if song else None, music=not a.no_music)
     print(f"[main] melody={song} climax={sc.audio.climax}")
-    frames = postprocess(sc.frames(), sc.audio, getattr(sc, "popups", []))
+    frames = sc.frames() if getattr(sc, "raw", False) else postprocess(sc.frames(), sc.audio, getattr(sc, "popups", []))
     video = encode(frames, audio, out_dir / f"{stem}.mp4", sc.n_frames)
     caption = build_caption(sc, song)
     (out_dir / f"{stem}.txt").write_text(caption, encoding="utf-8")
