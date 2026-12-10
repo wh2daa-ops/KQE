@@ -411,7 +411,7 @@ def _loudness_filter(wav: Path, target: float = -14.0) -> str:
                        capture_output=True, text=True)
     m = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)
     gain = target - float(m[-1]) if m else 0.0
-    return f"volume={gain:.2f}dB,alimiter=limit=0.89:level=false"
+    return f"volume={gain:.2f}dB,alimiter=limit=0.79:level=false"
 
 
 def encode(frames, audio: np.ndarray, out: Path, n_frames: int) -> Path:
