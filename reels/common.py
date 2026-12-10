@@ -404,6 +404,16 @@ def _voice(kind: str, f: float) -> np.ndarray:
 
 # ---------------------------------------------------------------- encode
 
+def _loudness_filter(wav: Path, target: float = -14.0) -> str:
+    """곡 전체에 같은 이득을 주고 피크만 리미터로 누름 (1패스 loudnorm은 구간별로 눌러 클라이맥스가 죽음)."""
+    import re
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(wav), "-af", "ebur128", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    m = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr)
+    gain = target - float(m[-1]) if m else 0.0
+    return f"volume={gain:.2f}dB,alimiter=limit=0.89:level=false"
+
+
 def encode(frames, audio: np.ndarray, out: Path, n_frames: int) -> Path:
     if not shutil.which("ffmpeg"):
         raise RuntimeError("ffmpeg가 필요합니다")
@@ -419,7 +429,7 @@ def encode(frames, audio: np.ndarray, out: Path, n_frames: int) -> Path:
                "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                "-i", str(wav), "-map", "0:v", "-map", "1:a",
                "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
-               "-profile:v", "high", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000",
+               "-profile:v", "high", "-af", _loudness_filter(wav), "-ar", "48000",
                "-c:a", "aac", "-b:a", "192k",
                "-t", f"{n_frames / FPS:.3f}", "-movflags", "+faststart", str(out)]
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
