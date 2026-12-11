@@ -59,7 +59,7 @@ def synth_supertonic(text: str, voice: str | None = None, speed: float = 1.08, s
     return out
 
 
-def synth_elevenlabs(text: str, voice: str | None = None, stability: float = 0.45, style: float = 0.35) -> Path:
+def synth_elevenlabs(text: str, voice: str | None = None, stability: float = 0.45, style: float = 0.35, **_) -> Path:
     voice = voice or os.environ.get("REELS_VOICE_ID", DEFAULT_VOICE)
     settings = {"stability": stability, "similarity_boost": 0.8, "style": style, "use_speaker_boost": True}
     key = hashlib.sha1(json.dumps([text, voice, MODEL, settings], ensure_ascii=False).encode()).hexdigest()[:16]
