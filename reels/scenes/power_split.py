@@ -46,6 +46,25 @@ SEGS = [
     (46.2, 50.6, "close"),
 ]
 T_END = SEGS[-1][1]
+
+# 내레이션 (숫자는 읽는 그대로 한글로 적어야 정확히 읽음). 장면 길이는 목소리 길이에 맞춰 늘어남
+NARRATION = {
+    "hook": "삼권분립이 무너지면, 내 하루는 어떻게 될까요?",
+    "news": "아침 일곱 시. 자는 동안 법이 바뀌었습니다. 반대할 국회가 없으니까요.",
+    "chat": "오전 아홉 시 반. 단톡방에 올린 농담 한 줄이, 증거가 됩니다.",
+    "arrest": "저녁 여섯 시. 경찰이 찾아옵니다. 영장이요? 필요 없답니다.",
+    "court": "밤 아홉 시. 억울해서 소송을 냈지만, 판사도 같은 편입니다. 기각.",
+    "turn": "과장 같나요? 실제로 있었던 일입니다.",
+    "h_court": "천구백칠십오년 사월 구일. 대법원 판결 열여덟 시간 만에, 여덟 명의 사형이 집행됐습니다. "
+               "삼십이 년 뒤 재심에서, 전원 무죄가 선고됐습니다.",
+    "h_decree": "같은 해 오월, 긴급조치 구호. 헌법을 비판하면 영장 없이 체포됐습니다. "
+                "이천십삼년, 헌법재판소는 전원일치로 위헌을 결정했습니다.",
+    "principle": "그래서 권력을 셋으로 나눴습니다. 국회는 법을 만들고, 정부는 집행하고, 법원은 심판합니다. "
+                 "서로를 멈춰 세울 수 있도록.",
+    "close": "누가 권력을 잡든, 이 기둥만은 지켜야 합니다. 가장 무서웠던 장면은 무엇이었나요?",
+}
+VOICE_LEAD = 0.25      # 장면 시작 후 목소리가 들어가는 시점
+VOICE_TAIL = 0.55      # 목소리가 끝난 뒤 다음 장면까지 여유
 LOOP = 0.5
 
 
@@ -105,21 +124,42 @@ class PowerSplit:
     name = "power_split"
     melody_ok = False
     raw = True
-    max_sec = 60.0          # 스토리형 해설은 50초 안팎
+    max_sec = 90.0          # 스토리형 해설: 내레이션 길이에 따라 50~70초
     hashtags = ["#삼권분립", "#시사", "#민주주의", "#역사"]
     hook = "삼권분립이 무너지면\n내 하루는?"
     caption = ("판사·국회·대통령이 모두 한 사람 편이 되면, 평범한 내 하루는 어떻게 바뀔까?\n"
                "가상 시나리오와, 실제로 있었던 일 (1975년 인혁당 재건위 사건 · 긴급조치 9호).\n"
                "특정 정당·인물과 무관합니다. 가장 무서웠던 장면은? 댓글로 👇")
 
-    def __init__(self, seed: int):
+    def __init__(self, seed: int, narrate: bool | None = None):
+        import os
         self.seed = seed
+        self.narrate = narrate if narrate is not None else os.environ.get("REELS_NARRATE") == "1"
+        self.segs = list(SEGS)
+        self.voice = {}
 
     def simulate(self) -> bool:
-        self.n_frames = int(T_END * FPS)
-        self.audio = _Sound()
+        if self.narrate:
+            self._load_voice()
+        self.t_end = self.segs[-1][1]
+        self.n_frames = int(self.t_end * FPS)
+        self.audio = _Sound(self)
         self._cards()
         return True
+
+    def _load_voice(self, synth=None):
+        """장면별 내레이션을 만들고, 목소리가 다 들어가도록 장면 길이를 다시 잡음."""
+        from .. import tts
+        synth = synth or (lambda text: tts.load(tts.synth(text), SR))
+        t = 0.0
+        segs = []
+        for a, b, name in SEGS:
+            clip = synth(NARRATION[name])
+            self.voice[name] = clip
+            dur = max(b - a, VOICE_LEAD + len(clip) / SR + VOICE_TAIL)
+            segs.append((t, t + dur, name))
+            t += dur
+        self.segs = segs
 
     # ------------------------------------------------------------ assets
     def _cards(self):
@@ -348,7 +388,7 @@ class PowerSplit:
         n_loop = int(LOOP * FPS)
         for f in range(self.n_frames):
             t = f / FPS
-            for a, b, name in SEGS:
+            for a, b, name in self.segs:
                 if a <= t < b:
                     break
             fr, _ = self._scene(name, t - a, b - a)
@@ -376,10 +416,13 @@ class PowerSplit:
 class _Sound:
     """긴장감 있는 저음 드론 + 심장박동(1막) → 타자기 소리(2막) → 따뜻한 화음(3막). 장면마다 효과음."""
 
-    def __init__(self):
+    def __init__(self, sc):
+        self.sc = sc
         self.events, self.kicks, self.climax, self.build_start = [], [], None, None
 
     def render(self, duration, melody=None, music=True):
+        SEGS = self.sc.segs
+        T_END = self.sc.t_end
         n = int(duration * SR)
         t = np.arange(n) / SR
         L = np.zeros(n, np.float32)
@@ -468,6 +511,22 @@ class _Sound:
         put(a3 + 0.6, hit(0.5))
         wet = _reverb(L, 3)
         out = np.stack([L + 0.3 * wet, L + 0.3 * _reverb(L, 4)], 1)
+        # 내레이션: 목소리가 나오는 동안 배경을 낮춤(더킹), 목소리는 가운데에 살짝 잔향
+        if self.sc.voice:
+            v = np.zeros(n, np.float32)
+            for a, b, nm in SEGS:
+                clip = self.sc.voice.get(nm)
+                if clip is None:
+                    continue
+                clip = clip / (np.abs(clip).max() + 1e-9) * 0.8
+                i = int((a + VOICE_LEAD) * SR)
+                j = min(n, i + len(clip))
+                v[i:j] += clip[: j - i]
+            env = np.convolve(np.abs(v), np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
+            duck = 1 - 0.55 * np.clip(env / 0.05, 0, 1)
+            out *= duck[:, None]
+            vv = v + 0.12 * _reverb(v, 7)
+            out += np.stack([vv, vv], 1) * 1.15
         out *= np.clip((duration - t) / 0.5, 0, 1)[:, None]
         out = np.tanh(out * 1.2) * 0.9
         return (out * 32767).astype(np.int16)

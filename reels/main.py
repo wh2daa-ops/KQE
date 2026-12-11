@@ -131,11 +131,14 @@ def main(argv=None) -> int:
     ap.add_argument("--melody", choices=list(MELODIES), help="공 튀는 소리로 연주할 곡 (기본: 날짜별 순환)")
     ap.add_argument("--no-music", action="store_true", help="배경 비트 끄기")
     ap.add_argument("--no-upload", action="store_true", help="업로드하지 않음")
+    ap.add_argument("--narrate", action="store_true", help="내레이션 넣기 (ElevenLabs, 지원하는 장면만)")
     ap.add_argument("--out", default="output", help="출력 폴더")
     ap.add_argument("--platforms", default=os.environ.get("REELS_PLATFORMS", "youtube"),
                     help="업로드할 곳, 쉼표로 구분: youtube,instagram (기본: REELS_PLATFORMS 또는 youtube)")
     a = ap.parse_args(argv)
 
+    if a.narrate:
+        os.environ["REELS_NARRATE"] = "1"
     day = dt.date.fromisoformat(a.date) if a.date else dt.datetime.now(dt.timezone.utc).date()
     t0 = time.time()
     sc, seed = pick_scene(a.scene, day, a.seed)

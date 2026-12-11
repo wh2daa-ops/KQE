@@ -220,3 +220,4 @@ __marimo__/
 # Reels output
 output/
 songs/**/out/*.wav
+reels/voice_cache/
