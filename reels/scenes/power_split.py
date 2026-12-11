@@ -59,7 +59,7 @@ NARRATION = {
                "삼십이 년 뒤 재심에서, 전원 무죄가 선고됐습니다.",
     "h_decree": "같은 해 오월, 긴급조치 구호. 헌법을 비판하면 영장 없이 체포됐습니다. "
                 "이천십삼년, 헌법재판소는 전원일치로 위헌을 결정했습니다.",
-    "principle": "그래서 권력을 셋으로 나눴습니다. 국회는 법을 만들고, 정부는 집행하고, 법원은 심판합니다. "
+    "principle": "그래서 권력을 세 갈래로 나눴습니다. 국회는 법을 만들고, 정부는 집행하고, 법원은 심판합니다. "
                  "서로를 멈춰 세울 수 있도록.",
     "close": "누가 권력을 잡든, 이 기둥만은 지켜야 합니다. 가장 무서웠던 장면은 무엇이었나요?",
 }
@@ -137,6 +137,8 @@ class PowerSplit:
         self.narrate = narrate if narrate is not None else os.environ.get("REELS_NARRATE") == "1"
         self.segs = list(SEGS)
         self.voice = {}
+        if self.narrate:
+            self.caption = self.caption + "\n🔊 내레이션은 AI 음성(Supertonic)입니다."
 
     def simulate(self) -> bool:
         if self.narrate:
@@ -404,6 +406,9 @@ class PowerSplit:
                 moved = Image.new("RGB", (W, H), ACT1["field"])
                 moved.paste(img, (int(amp * math.sin(t * 80)), 0))
                 img = moved
+            if self.narrate:                          # 라이선스 조건: AI 음성임을 밝힘
+                ImageDraw.Draw(img).text((W - 36, 64), "AI 음성", font=F(30, False),
+                                         fill=(150, 150, 158), anchor="rm")
             if f == 0:
                 first = img
             if f >= self.n_frames - n_loop:          # 끝 → 첫 화면으로 녹아듦 (반복 재생)
