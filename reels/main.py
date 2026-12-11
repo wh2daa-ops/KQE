@@ -23,13 +23,14 @@ from .scenes.butterfly import Butterfly
 from .scenes.chaos_game import ChaosGame
 from .scenes.color_battle import ColorBattle
 from .scenes.sky_runner import SkyRunner
+from .scenes.power_split import PowerSplit
 from .scenes.growing_ball import GrowingBall
 from .scenes.marble_race import MarbleRace
 from .scenes.pendulum_wave import PendulumWave
 from .scenes.ring_escape import RingEscape
 from .scenes.string_web import StringWeb
 
-SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave, StringWeb, Butterfly, ChaosGame, SkyRunner)}
+SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave, StringWeb, Butterfly, ChaosGame, SkyRunner, PowerSplit)}
 ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "string_web", "butterfly", "chaos_game", "sky_runner"]
 
 
@@ -45,7 +46,7 @@ def pick_scene(name: str | None, day: dt.date, seed: int | None, tries: int = 15
     base = seed if seed is not None else int(day.strftime("%Y%m%d")) * 100
     for k in range(tries):
         sc = cls(base + k)
-        if sc.simulate() and sc.n_frames / FPS <= MAX_SEC:
+        if sc.simulate() and sc.n_frames / FPS <= getattr(sc, "max_sec", MAX_SEC):
             return sc, base + k
     raise RuntimeError(f"{name}: 조건을 만족하는 시드를 찾지 못했습니다")
 
