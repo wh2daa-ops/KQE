@@ -33,7 +33,7 @@ class PendulumWave:
         self.lengths = [1100 * (T / T0) ** 2 for T in self.periods]   # L ∝ T²
         self.amp = math.radians(24)
         self.hue0 = float(rng.uniform(0, 1))
-        self.hook = "Wait for the end…"
+        self.hook = f"{self.n} PENDULUMS.\nWATCH THEM SYNC"
         self.caption = "They all line up again at the end 😮‍💨 Sound on 🔊\nWatch it loop ♾️"
 
     def angle(self, k, t):
@@ -73,7 +73,4 @@ class PendulumWave:
                 cv.ball(x, y, 19, col, glow=True)
             cv.circle(CX, PIVOT_Y, 10, fill=(235, 235, 245))
             hook(cv, f / FPS, self.hook, y=300)
-            remain = self.cycle - t
-            if remain > 0:
-                cv.text(CX, 1640, f"{remain:4.1f}", 56, fill=(190, 190, 210))
             yield cv.frame()

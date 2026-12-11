@@ -32,8 +32,8 @@ class ColorBattle:
 
     def __init__(self, seed: int):
         self.rng = np.random.default_rng(seed)
-        self.duration = 25.0
-        self.hook = "Which color wins?"
+        self.duration = 16.0
+        self.hook = "PICK A COLOR\nBEFORE IT STARTS"
         self.caption = ("Which color wins? 🔴🔵🟢🟡\n"
                         "Pick one in the comments BEFORE the end 👇 Sound on 🔊")
         g = np.zeros((GRID, GRID), np.int8)
@@ -163,7 +163,7 @@ class ColorBattle:
                 if s[k] > 0.08:
                     cv.text(x + w / 2, by + bh / 2, f"{s[k] * 100:.0f}%", 28, fill=(10, 10, 15))
                 x += w
-            hook(cv, t, self.hook, y=300)
+            hook(cv, t, self.hook, y=215, size=88)
             # 타이머 / 결과
             remain = max(0.0, self.duration - t)
             if not over:

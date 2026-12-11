@@ -27,7 +27,7 @@ class GrowingBall:
         self.r0 = 26.0
         self.grow = float(self.rng.uniform(1.06, 1.075))
         self.hue0 = float(self.rng.uniform(0, 1))
-        self.hook = "Every bounce makes it BIGGER"
+        self.hook = "EVERY BOUNCE\n= BIGGER"
         self.caption = ("Every bounce makes it bigger… wait for the end 😳\n"
                         "Sound on 🔊")
 
@@ -114,5 +114,5 @@ class GrowingBall:
                 k = ease_out(age / 0.4)
                 cv.text(CX, 1530, "POP!", 90 + 60 * k, fill=hsv(t * 0.7), stroke=5)
                 cv.text(CX, 1635, f"{self.bounces} bounces", 44, fill=(210, 210, 225))
-            hook(cv, t, self.hook, size=58)
+            hook(cv, t, self.hook)
             yield cv.frame()

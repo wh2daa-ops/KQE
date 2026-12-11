@@ -58,7 +58,7 @@ class MarbleRace:
     def __init__(self, seed: int):
         rng = np.random.default_rng(seed)
         self.rng = rng
-        self.hook = "Who finishes first?"
+        self.hook = "PICK ONE.\nWHO WINS?"
         self.caption = "Who finishes first? 🏁 Pick your marble in the comments 👇\nSound on 🔊"
         order = rng.permutation(8)
         self.start = [(200 + 97 * i + rng.uniform(-8, 8), 110 + rng.uniform(-10, 10)) for i in order]

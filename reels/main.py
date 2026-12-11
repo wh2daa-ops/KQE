@@ -30,10 +30,13 @@ from .scenes.ring_escape import RingEscape
 from .scenes.string_web import StringWeb
 
 SCENES = {c.name: c for c in (RingEscape, ColorBattle, GrowingBall, BallMultiply, MarbleRace, PendulumWave, StringWeb, Butterfly, ChaosGame, SkyRunner)}
-ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "pendulum_wave", "string_web", "butterfly", "chaos_game", "sky_runner"]
+ROTATION = ["ring_escape", "marble_race", "growing_ball", "ball_multiply", "color_battle", "string_web", "butterfly", "chaos_game", "sky_runner"]
 
 
-MAX_SEC = 29.5   # 릴스 30초 이내
+MAX_SEC = 29.5   # 시뮬레이션 길이 상한
+TARGET_SEC = 17.0  # 실제 영상 길이 목표: 지루한 중간 구간을 빨리 감아 맞춤
+# 중간을 빨리 감아도 이야기가 깨지지 않는 물리 장면들 (나머지는 연출 타이밍이 정해져 있음)
+COMPRESSIBLE = {"ring_escape", "growing_ball", "ball_multiply", "marble_race", "string_web"}
 
 
 def pick_scene(name: str | None, day: dt.date, seed: int | None, tries: int = 150):
@@ -47,6 +50,45 @@ def pick_scene(name: str | None, day: dt.date, seed: int | None, tries: int = 15
     raise RuntimeError(f"{name}: 조건을 만족하는 시드를 찾지 못했습니다")
 
 
+def speed_ramp(sc, target: float = TARGET_SEC) -> None:
+    """앞 1.5초와 클라이맥스 1.2초 전부터 끝까지는 정상 속도, 그 사이를 빨리 감아 target초로 맞춤.
+    프레임·효과음·팝업 시각을 같은 함수로 옮기고, 화면에 표시하는 초는 sc.T로 바꿔 보여줌."""
+    D = sc.n_frames / FPS
+    if sc.name not in COMPRESSIBLE or D <= target:
+        return
+    climax = sc.audio.climax_time() or D * 0.85
+    a, b = 1.5, max(1.6, climax - 1.2)
+    b2 = target - (D - b)
+    if b2 <= a + 1 or b <= a:
+        return
+    s = (b - a) / (b2 - a)
+    T = lambda t: t if t < a else a + (t - a) / s if t < b else b2 + (t - b)
+    Tinv = lambda u: u if u < a else a + (u - a) * s if u < b2 else b + (u - b2)
+    sc.audio.events = [(T(t), *rest) for t, *rest in sc.audio.events]
+    sc.popups = [(T(p[0]), *p[1:]) for p in getattr(sc, "popups", [])]
+    n_new = int(round(T(D) * FPS))
+    src = [min(sc.n_frames - 1, int(round(Tinv(j / FPS) * FPS))) for j in range(n_new)]
+    orig_frames = sc.frames
+
+    orig_n = sc.n_frames
+
+    def frames():
+        want = iter(src)
+        nxt = next(want, None)
+        sc.n_frames = orig_n          # 장면의 frames()는 원래 길이만큼 돌아야 함
+        for i, fr in enumerate(orig_frames()):
+            while nxt is not None and nxt == i:
+                yield fr
+                nxt = next(want, None)
+            if nxt is None:
+                break
+
+    sc.frames = frames
+    sc.T = T
+    sc.n_frames = n_new
+    print(f"[main] speed ramp: {D:.1f}s -> {n_new / FPS:.1f}s (middle x{s:.2f})")
+
+
 def pick_melody(sc, day: dt.date, name: str | None) -> str | None:
     if not getattr(sc, "melody_ok", True):
         return None
@@ -56,12 +98,12 @@ def pick_melody(sc, day: dt.date, name: str | None) -> str | None:
 
 def build_caption(sc, song: str | None) -> str:
     music = f"\n🎵 Every bounce plays the next note of {song}" if song else ""
-    tags = sc.hashtags + ["#ballmusic", "#satisfyingmusic"] if song else sc.hashtags
+    tags = ["#shorts"] + sc.hashtags[:3]          # 해시태그는 3~4개만: 많으면 오히려 분산
     return f"{sc.caption}{music}\n\n{' '.join(tags)}"
 
 
 def build_title(sc, song: str | None) -> str:
-    title = sc.hook.rstrip(".…")
+    title = sc.hook.replace("\n", " ").rstrip(".…")
     if song:
         title += f" 🎵 {song}"
     return f"{title} #shorts"
@@ -96,6 +138,7 @@ def main(argv=None) -> int:
     day = dt.date.fromisoformat(a.date) if a.date else dt.datetime.now(dt.timezone.utc).date()
     t0 = time.time()
     sc, seed = pick_scene(a.scene, day, a.seed)
+    speed_ramp(sc)
     sec = sc.n_frames / FPS
     print(f"[main] scene={sc.name} seed={seed} length={sec:.1f}s")
 
@@ -104,7 +147,8 @@ def main(argv=None) -> int:
     song = pick_melody(sc, day, a.melody)
     audio = sc.audio.render(sec, melody=MELODIES[song] if song else None, music=not a.no_music)
     print(f"[main] melody={song} climax={sc.audio.climax}")
-    frames = sc.frames() if getattr(sc, "raw", False) else postprocess(sc.frames(), sc.audio, getattr(sc, "popups", []))
+    frames = sc.frames() if getattr(sc, "raw", False) else postprocess(sc.frames(), sc.audio, getattr(sc, "popups", []),
+                                                                       n_frames=sc.n_frames)
     video = encode(frames, audio, out_dir / f"{stem}.mp4", sc.n_frames)
     caption = build_caption(sc, song)
     (out_dir / f"{stem}.txt").write_text(caption, encoding="utf-8")

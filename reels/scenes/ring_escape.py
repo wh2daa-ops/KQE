@@ -38,7 +38,7 @@ class RingEscape:
         self.ball_r = 15.0
         self.pos = np.array([rng.uniform(-30, 30), rng.uniform(-40, 0)])
         self.vel = np.array([rng.uniform(-420, 420), rng.uniform(-200, 100)])
-        self.hook = f"Can it escape all {self.n_rings} rings?"
+        self.hook = f"{self.n_rings} RINGS.\nCAN IT ESCAPE?"
         self.caption = (f"Can the ball escape all {self.n_rings} rings? 🔴➡️⭕\n"
                         "Sound on 🔊 Watch till the end!")
 
@@ -179,6 +179,6 @@ class RingEscape:
                 k = ease_out((f - self.escape_frame) / (0.5 * FPS))
                 size = 90 + 40 * k
                 cv.text(CX, 1530, "ESCAPED!", size, fill=hsv(t * 0.6), stroke=5)
-                cv.text(CX, 1630, f"{self.escape_frame / FPS:.1f}s · {self.bounces} bounces",
+                cv.text(CX, 1630, f"{getattr(self, 'T', lambda x: x)(self.escape_frame / FPS):.1f}s · {self.bounces} bounces",
                         42, fill=(200, 200, 220))
             yield cv.frame()

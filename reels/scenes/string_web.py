@@ -201,5 +201,5 @@ class StringWeb:
             else:
                 k = ease_out((f - self.escape_frame) / (0.5 * FPS))
                 cv.text(CX, 1530, "ESCAPED!", 90 + 40 * k, fill=hsv(t * 0.6), stroke=5)
-                cv.text(CX, 1635, f"{n} strings · {self.escape_frame / FPS:.1f}s", 44, fill=(205, 205, 225))
+                cv.text(CX, 1635, f"{n} strings · {getattr(self, 'T', lambda x: x)(self.escape_frame / FPS):.1f}s", 44, fill=(205, 205, 225))
             yield cv.frame()

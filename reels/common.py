@@ -155,11 +155,23 @@ def ease_back(t: float) -> float:
     return 1 + (c1 + 1) * (t - 1) ** 3 + c1 * (t - 1) ** 2
 
 
-def hook(cv: "Canvas", t: float, s: str, y: float = 330, size: float = 62):
-    """첫 화면 훅 문구: 튀어나오듯 등장."""
-    k = ease_back(t / 0.45)
-    if k > 0.05:
-        cv.text(CX, y, s, size * k, stroke=4)
+def hook(cv: "Canvas", t: float, s: str, y: float = 330, size: float | None = None):
+    """첫 화면 훅 문구. 0프레임부터 크게 보여야 함(피드에서 첫인상·썸네일).
+    폭 960px에 맞춰 자동으로 크기를 줄이고, 길면 두 줄로 나눔."""
+    big = size or 100
+    lines = s.split("\n")
+    f = font(int(big * SS))
+    widest = lambda ls: max(f.getlength(x) for x in ls) / SS
+    if len(lines) == 1 and widest(lines) > 960 and " " in s:
+        words = s.split(" ")
+        best = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))))
+        lines = [" ".join(words[:best]), " ".join(words[best:])]
+    fit = min(big, big * 960 / widest(lines))
+    pop = 1 + 0.12 * max(0.0, 1 - t / 0.25) + 0.03 * math.sin(t * 6)
+    gap = fit * 1.12
+    y0 = y - gap * (len(lines) - 1) / 2
+    for i, line in enumerate(lines):
+        cv.text(CX, y0 + i * gap, line, fit * pop, stroke=max(4, fit / 14))
 
 
 _vignette: dict = {}
@@ -223,7 +235,8 @@ def _popups(img: Image.Image, t: float, popups) -> Image.Image:
     return out.convert("RGB")
 
 
-def postprocess(frames, audio: "Audio", popups=(), glow: float = 0.55):
+def postprocess(frames, audio: "Audio", popups=(), glow: float = 0.55, n_frames: int | None = None,
+                loop: float = 0.4):
     """블룸 + 비트에 맞춘 줌 펀치 + 빌드업 붉은 비네트 + 드롭 순간 섬광·흔들림·컨페티 + 팝업 문구."""
     events = audio.events
     impacts = [(t, {"chord": 0.5, "pop": 1.0, "win": 0.6}[k]) for t, k, *_ in events
@@ -273,6 +286,12 @@ def postprocess(frames, audio: "Audio", popups=(), glow: float = 0.55):
             moved = Image.new("RGB", (W, H), BG)
             moved.paste(fr, (dx, dy))
             fr = moved
+        if f == 0:
+            first = fr
+        # 마지막 0.4초는 첫 화면으로 녹아들게: 반복 재생이 끊김 없이 이어짐(시청 지속률 100% 이상)
+        if n_frames and loop and f >= n_frames - int(loop * FPS):
+            k = (f - (n_frames - int(loop * FPS))) / int(loop * FPS)
+            fr = Image.blend(fr, first, k * k)
         yield fr
 
 
@@ -340,8 +359,8 @@ class Audio:
             track, kicks, build = build_track(duration, climax)
             # 드롭 전에는 음악을 낮게, 빌드업에서 올리고, 드롭에서 최대로
             tt = np.arange(m) / SR
-            g = np.where(tt < build, 0.55,
-                         np.where(tt < climax, 0.55 + 0.3 * (tt - build) / max(climax - build, 1e-6), 1.0))
+            g = np.where(tt < build, 0.8,
+                         np.where(tt < climax, 0.8 + 0.1 * (tt - build) / max(climax - build, 1e-6), 1.0))
             out = out * 0.85 + track[:m] * (g * 0.8)[:, None]
             self.kicks, self.climax, self.build_start = kicks, climax, build
         t = np.arange(m) / SR

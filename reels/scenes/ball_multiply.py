@@ -30,7 +30,7 @@ class BallMultiply:
         self.phase = float(self.rng.uniform(0, 360))
         self.target = int(self.rng.choice([100, 128, 150]))
         self.hue0 = float(self.rng.uniform(0, 1))
-        self.hook = "1 escape = 2 new balls"
+        self.hook = "1 ESCAPES\n= 2 MORE"
         self.caption = (f"Every ball that escapes spawns 2 more… can it reach {self.target}? 🤯\n"
                         "Sound on 🔊")
 
@@ -145,5 +145,5 @@ class BallMultiply:
             else:
                 k = ease_out((f - self.burst) / (0.5 * FPS))
                 cv.text(CX, 1530, f"{self.target}!", 100 + 50 * k, fill=hsv(t * 0.7), stroke=5)
-                cv.text(CX, 1635, f"in {self.burst / FPS:.1f} seconds", 44, fill=(210, 210, 225))
+                cv.text(CX, 1635, f"in {getattr(self, 'T', lambda x: x)(self.burst / FPS):.1f} seconds", 44, fill=(210, 210, 225))
             yield cv.frame()
