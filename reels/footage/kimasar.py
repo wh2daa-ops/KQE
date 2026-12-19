@@ -124,9 +124,9 @@ def draw_captions(img, t):
                 ImageDraw.Draw(img).line((540 - w, 920 + rise, 540 + w, 920 + rise),
                                          fill=(255, 255, 255, int(200 * a)), width=2)
         elif kind == "end":
-            soft_text(img, (540, 1380 + rise), s, F(SERIF_R, 50), a, spacing=1.6)
+            soft_text(img, (540, 640 + rise), s, F(SERIF_R, 50), a, spacing=1.6)
         else:
-            soft_text(img, (540, 1400 + rise), s, F(SERIF_B, 58), a)
+            soft_text(img, (540, 620 + rise), s, F(SERIF_B, 58), a)
 
 
 # ---------------------------------------------------------------- music
