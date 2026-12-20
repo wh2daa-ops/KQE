@@ -137,11 +137,11 @@ def overlay(t, total):
     if t < HOOK_END:
         k = ease_back(t / 0.25) if t > 0 else 1.0       # 첫 프레임부터 글자가 보이게
         size = int(118 * (0.85 + 0.15 * k))
-        text(d, (540, 900), "알마티 가면\n여기 무조건\n가세요", size, stroke=10)
+        text(d, (540, 720), "알마티 가면\n여기 무조건\n가세요", size, stroke=10)
         if t > 0.9:
             kk = ease_out((t - 0.9) / 0.3)
-            d.rounded_rectangle((210, 1290 - 10 * (1 - kk), 870, 1380 - 10 * (1 - kk)), 45, fill=YELLOW + (int(255 * kk),))
-            d.text((540, 1335 - 10 * (1 - kk)), "1번은 모르면 고생합니다", font=F(42), fill=(20, 20, 24, int(255 * kk)),
+            d.rounded_rectangle((210, 960 - 10 * (1 - kk), 870, 1050 - 10 * (1 - kk)), 45, fill=YELLOW + (int(255 * kk),))
+            d.text((540, 1005 - 10 * (1 - kk)), "1번은 모르면 고생합니다", font=F(42), fill=(20, 20, 24, int(255 * kk)),
                    anchor="mm")
         return o
 
@@ -149,7 +149,7 @@ def overlay(t, total):
     t0, n, title, sub = cur
     lt = t - t0
     k = ease_back(lt / 0.28)
-    cy = 1300
+    cy = 960
     # 큰 번호
     r = 92 * k
     if r > 4:
@@ -168,7 +168,7 @@ def overlay(t, total):
     if n == 3:
         p = clamp((lt - 0.2) / 2.0)
         m = 30 * (1 - ease_out(p))
-        x0, ya, yb = 95, 560, 1080
+        x0, ya, yb = 95, 500, 880
         d.line((x0, ya, x0, yb), fill=(255, 255, 255), width=6)
         for i in range(7):
             y = ya + (yb - ya) * i / 6
@@ -194,11 +194,11 @@ def overlay(t, total):
     if t >= CTA:
         kk = ease_back((t - CTA) / 0.3)
         w = max(46, 380 * kk)
-        d.rounded_rectangle((540 - w, 1530, 540 + w, 1620), 45, fill=(255, 255, 255, 240))
+        d.rounded_rectangle((540 - w, 470, 540 + w, 550), 45, fill=(255, 255, 255, 240))
         if kk > 0.6:
-            d.text((540, 1575), "저장해 두고 알마티 갈 때 꺼내 보기", font=F(38), fill=(20, 20, 24), anchor="mm")
+            d.text((540, 510), "저장해 두고 알마티 갈 때 꺼내 보기", font=F(38), fill=(20, 20, 24), anchor="mm")
         if t > CTA + 0.4:
-            text(d, (540, 1690), "2편: 알마티 근교 호수 · 협곡 보고 싶으면 댓글 '2'", 36, stroke=6)
+            text(d, (540, 602), "2편: 알마티 근교 호수 · 협곡 보고 싶으면 댓글 '2'", 36, stroke=6)
     return o
 
 

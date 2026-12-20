@@ -119,8 +119,8 @@ def overlay(t, total):
 
     # ---- 훅
     if t < 2.5:
-        text(d, (540, 1250), "정답은 마지막에", 64, fill=YELLOW, stroke=8)
-        text(d, (540, 1350), "힌트 보면서 맞혀 보세요", 46, stroke=6)
+        text(d, (540, 800), "정답은 마지막에", 64, fill=YELLOW, stroke=8)
+        text(d, (540, 900), "힌트 보면서 맞혀 보세요", 46, stroke=6)
         return o
 
     # ---- 힌트 카드
@@ -132,7 +132,7 @@ def overlay(t, total):
         t0, n, msg = cur
         lt = t - t0
         k = ease_back(lt / 0.28)
-        y = 1300 + 50 * (1 - ease_out(lt / 0.25))
+        y = 850 + 50 * (1 - ease_out(lt / 0.25))
         if k > 0.05:
             w = 115 * k
             d.rounded_rectangle((540 - w, y - 150, 540 + w, y - 80), 35, fill=YELLOW)
@@ -140,13 +140,13 @@ def overlay(t, total):
         text(d, (540, y), msg, 86 if len(msg) <= 10 else 74, stroke=9)
         # 지금까지 나온 힌트 (작게 누적)
         for j, (_, nn, mm) in enumerate(h for h in HINTS if h[1] < n):
-            text(d, (540, 1450 + j * 52), f"힌트 {nn} · {mm}", 34, fill=(225, 225, 230), stroke=5)
+            text(d, (540, 1015 + j * 46), f"힌트 {nn} · {mm}", 34, fill=(225, 225, 230), stroke=5)
 
     if WOW <= t < COUNT:
         lt = t - WOW
-        text(d, (540, 1250), "얼음 나뭇가지 터널", 88, fill=ICE, stroke=9)
+        text(d, (540, 850), "얼음 나뭇가지 터널", 88, fill=ICE, stroke=9)
         if lt > 0.6:
-            text(d, (540, 1360), "실제로 보면 숨 멎어요", 48, stroke=6)
+            text(d, (540, 960), "실제로 보면 숨 멎어요", 48, stroke=6)
 
     if COUNT <= t < REVEAL:
         lt = t - COUNT
@@ -154,24 +154,24 @@ def overlay(t, total):
         f = lt % 1
         s = 1.35 - 0.35 * ease_out(f / 0.25)
         a = int(255 * (1 - clamp((f - 0.7) / 0.3)))
-        text(d, (540, 1000), "정답은?", 72, stroke=8)
-        d.text((540, 1210), str(n), font=F(int(260 * s)), fill=(255, 255, 255, a), anchor="mm",
+        text(d, (540, 700), "정답은?", 72, stroke=8)
+        d.text((540, 900), str(n), font=F(int(260 * s)), fill=(255, 255, 255, a), anchor="mm",
                stroke_width=14, stroke_fill=(0, 0, 0, a))
 
     if t >= REVEAL:
         lt = t - REVEAL
         k = ease_back(lt / 0.3)
-        text(d, (540, 960), "정답", 64, fill=GREEN, stroke=8)
-        text(d, (540, 1110), "③ 카자흐스탄", int(120 * (0.6 + 0.4 * k)), fill=(255, 255, 255), stroke=12)
+        text(d, (540, 640), "정답", 64, fill=GREEN, stroke=8)
+        text(d, (540, 780), "③ 카자흐스탄", int(120 * (0.6 + 0.4 * k)), fill=(255, 255, 255), stroke=12)
         if lt > 0.35:
-            text(d, (540, 1260), "알마티 · 알마아라산 협곡", 56, fill=YELLOW, stroke=7)
-            text(d, (540, 1335), "도심에서 겨우 16km", 44, stroke=6)
+            text(d, (540, 900), "알마티 · 알마아라산 협곡", 56, fill=YELLOW, stroke=7)
+            text(d, (540, 975), "도심에서 겨우 16km", 44, stroke=6)
         if t >= CTA:
             kk = ease_back((t - CTA) / 0.3)
             w = max(46, 360 * kk)
-            d.rounded_rectangle((540 - w, 1450, 540 + w, 1540), 45, fill=(255, 255, 255, 240))
+            d.rounded_rectangle((540 - w, 1040, 540 + w, 1120), 45, fill=(255, 255, 255, 240))
             if kk > 0.6:
-                d.text((540, 1495), "맞혔으면 댓글에 ③!", font=F(44), fill=(20, 20, 24), anchor="mm")
+                d.text((540, 1080), "맞혔으면 댓글에 ③!", font=F(44), fill=(20, 20, 24), anchor="mm")
     return o
 
 

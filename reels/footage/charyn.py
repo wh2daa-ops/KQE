@@ -103,8 +103,8 @@ def overlay(t, total):
         text(d, (540, 430), "여기 화성\n아닙니다", int(120 * (0.85 + 0.15 * k)), stroke=11)
         if t > 0.7:
             kk = ease_out((t - 0.7) / 0.3)
-            d.rounded_rectangle((230, 1340, 850, 1430), 45, fill=(255, 255, 255, int(235 * kk)))
-            d.text((540, 1385), "카자흐스탄 · 차른 캐니언", font=F(44), fill=(20, 20, 24, int(255 * kk)), anchor="mm")
+            d.rounded_rectangle((230, 640, 850, 730), 45, fill=(255, 255, 255, int(235 * kk)))
+            d.text((540, 685), "카자흐스탄 · 차른 캐니언", font=F(44), fill=(20, 20, 24, int(255 * kk)), anchor="mm")
         return o
 
     # 고정 머리말
@@ -146,9 +146,9 @@ def overlay(t, total):
         if lt > 0.8:
             kk = ease_back((lt - 0.8) / 0.3)
             w = max(46, 370 * kk)
-            d.rounded_rectangle((540 - w, 1440, 540 + w, 1530), 45, fill=(255, 255, 255, 240))
+            d.rounded_rectangle((540 - w, 600, 540 + w, 690), 45, fill=(255, 255, 255, 240))
             if kk > 0.6:
-                d.text((540, 1485), "같이 갈 사람 댓글에 태그!", font=F(42), fill=(20, 20, 24), anchor="mm")
+                d.text((540, 645), "같이 갈 사람 댓글에 태그!", font=F(42), fill=(20, 20, 24), anchor="mm")
     return o
 
 
