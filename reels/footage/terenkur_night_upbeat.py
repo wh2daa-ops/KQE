@@ -1,8 +1,8 @@
 """
-Terrenkur night walk, English, upbeat cut: same 7 clips as terenkur_night, re-edited to a 120 BPM track.
+Terrenkur night walk, English, upbeat cut: same 7 clips as terenkur_night, re-edited to a 120 BPM track (same ~48 s length as the calm version).
 
-- Every cut lands on a bar line (1 bar = 2 s): quick 0.25 s dissolves, 11 shots in 32 s
-- A small zoom bump on every beat, captions pop in (bold sans) inside the Shorts safe zone
+- Every cut lands on a bar line (1 bar = 2 s): 0.4 s dissolves, 9 shots in 48 s
+- Handheld clips stabilised (vidstab), steady slow push-in (no beat shake); captions pop in (bold sans, English + Korean) inside the Shorts safe zone
 - Music: bright 120 BPM pop in D — soft four-on-the-floor kick, claps, shaker, sleigh bells,
   plucked bass, off-beat piano chords and a bell melody
 
@@ -30,20 +30,20 @@ SANS_R = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
 _fc: dict = {}
 
 # (영상 번호, 원본 시작, 원본 길이, 속도)
-CLIPS = [(0, 0.5, 4.25, 1.0), (1, 2.0, 2.25, 1.0), (1, 7.0, 2.25, 1.0), (2, 0.0, 4.25, 1.0), (2, 9.0, 2.25, 1.0), (3, 0.0, 4.25, 1.0), (3, 6.0, 2.25, 1.0), (4, 1.0, 2.25, 1.0), (5, 0.0, 4.25, 1.0), (5, 6.0, 2.25, 1.0), (6, 0.0, 4.00, 1.0)]
-XF = 0.25
+CLIPS = [(0, 0.5, 6.40, 1.0), (1, 1.0, 4.40, 1.0), (1, 6.0, 4.40, 1.0), (2, 0.0, 6.40, 1.0), (2, 7.0, 4.40, 1.0), (3, 0.0, 8.40, 1.0), (4, 0.5, 4.40, 1.0), (5, 0.0, 8.40, 1.0), (6, 0.0, 4.00, 1.0)]
+XF = 0.4
 BPM = 120
 BEAT = 60 / BPM
 
 # (시작, 끝, 글, 종류)
 CAPTIONS = [  # (start, end, English, Korean, kind)
-    (0.15, 3.8, "Terrenkur", "떼렌꾸르", "title"),
-    (4.05, 7.8, "Winter night walk", "겨울밤 산책", "line"),
-    (8.05, 11.8, "Kok-Tobe tower says hi", "콕토베 타워가 반겨주고", "line"),
-    (14.05, 17.8, "Trees in every colour", "알록달록 물든 나무들", "line"),
-    (18.05, 21.8, "Lights, lights, lights", "어딜 봐도 반짝반짝", "line"),
-    (22.05, 25.8, "Even the river glows", "강물까지 빛나는 밤", "line"),
-    (28.05, 31.6, "See you in Almaty!", "알마티에서 만나요!", "line"),
+    (0.15, 5.6, "Terrenkur", "떼렌꾸르", "title"),
+    (6.05, 9.8, "Winter night walk", "겨울밤 산책", "line"),
+    (14.05, 19.6, "Kok-Tobe tower says hi", "콕토베 타워가 반겨주고", "line"),
+    (24.05, 29.6, "Trees in every colour", "알록달록 물든 나무들", "line"),
+    (32.05, 35.8, "Lights, lights, lights", "어딜 봐도 반짝반짝", "line"),
+    (36.05, 43.6, "Even the river glows", "강물까지 빛나는 밤", "line"),
+    (44.05, 47.6, "See you in Almaty!", "알마티에서 만나요!", "line"),
 ]
 SANS_B = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 
@@ -252,8 +252,20 @@ def base_video(srcs, out):
     return total
 
 
+def stabilize(src, td, i):
+    """Two-pass vidstab on the whole clip (handheld walking footage), slight zoom hides the edges."""
+    trf, dst = Path(td) / f"s{i}.trf", Path(td) / f"s{i}.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
+                    f"vidstabdetect=shakiness=6:accuracy=12:result={trf}", "-f", "null", "-"], check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf",
+                    f"vidstabtransform=input={trf}:smoothing=25:zoom=4:interpol=bicubic",
+                    "-an", "-c:v", "libx264", "-crf", "12", "-preset", "fast", str(dst)], check=True)
+    return dst
+
+
 def render(srcs, out: Path):
     with tempfile.TemporaryDirectory() as td:
+        srcs = [stabilize(p, td, i) for i, p in enumerate(srcs)]
         base = Path(td) / "base.mp4"
         vid, wav = Path(td) / "v.mp4", Path(td) / "a.wav"
         total = base_video(srcs, base)
@@ -271,7 +283,7 @@ def render(srcs, out: Path):
             t = f / FPS
             img = Image.frombuffer("RGB", (W, H), raw).convert("RGBA")
             # 아주 느린 카메라 당김 (1.00 → 1.04)
-            z = 1.0 + 0.015 * math.exp(-(t % BEAT) * 10) + 0.03 * t / total
+            z = 1.0 + 0.03 * t / total          # slow, steady push-in only
             cw, ch = W / z, H / z
             img = img.resize((W, H), Image.BICUBIC, box=((W - cw) / 2, (H - ch) / 2, (W + cw) / 2, (H + ch) / 2))
             img.alpha_composite(shade)
