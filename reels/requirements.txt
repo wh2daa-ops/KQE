@@ -3,3 +3,9 @@ pillow>=10.0
 requests>=2.31
 supertonic>=1.3
 yt-dlp
+faster-whisper
+scenedetect
+opencv-python-headless
+librosa
+instaloader
+gallery-dl
