@@ -1,21 +1,25 @@
 """
 Circus night short (~51 s) from phone clips: title only at the start, original BGM + live sound together.
 
-- 13 shots in show order, each 2 bars of the BGM (cuts land on bar lines), punched in on the act
-- BGM: original, D minor, 123 BPM (most of the live show music measures as D minor), light in the
-  dog act, tense on the wire, full at the start and the finale
+- Cold open on the aerial acts (title over them), then the light show, then the acts in show order
+- Shots of 1 / 1.5 / 2 bars mixed, hard cuts on the beat, punched in on the act
+- Colour: shot-by-shot grade with the film-colorist skill, recipes in circus_grade.json
+- BGM: original, D minor, 123 BPM (most of the live show music measures as D minor), hushed under the
+  light show, light in the dog act, tense on the wire, full elsewhere
 - Live sound: each shot levelled on its own, lows removed so it does not fight the BGM bass;
   shots whose live music is in another key keep mainly the crowd / upper range
 
-Usage:  python -m reels.footage.circus <clips> [-o out.mp4] [--stems DIR]
+Usage:  python -m reels.footage.circus base  <clips> --work DIR            (cut + stabilise, ungraded)
+        python -m reels.footage.circus final <clips> --work DIR -o out.mp4 (grade, title, sound)
 """
 
 from __future__ import annotations
 
+import argparse
+import json
 import re
 import subprocess
 import sys
-import tempfile
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -23,35 +27,44 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from ..common import _loudness_filter, _reverb
+from ..common import _reverb
 from .terenkur_night_upbeat import F, SANS_B, soft_text
 
 W, H, FPS, SR = 1080, 1920, 30, 44100
 XF = 0.25
 BEAT = 60 / 123
 BAR = 4 * BEAT
-SHOT = 2 * BAR
 GOLD = (255, 214, 120)
-LIVE, LIVE_OFFKEY = -18.5, -21.0      # LUFS per shot
+LIVE, LIVE_OFFKEY = -18.5, -20.5      # LUFS per shot
 BGM_LUFS = -16.0
+HERE = Path(__file__).parent
+COLORIST = HERE.parents[1] / ".claude/skills/film-colorist/scripts/render.py"
 
-# (time stamp, source start, zoom, centre x, centre y, live music in another key)
+# (time stamp, source start, beats, zoom, centre x, centre y, live music in another key)
 SEGS = [
-    ("160744", 1.0, 1.0, .5, .5, False),     # light show + title
-    ("161729", 1.0, 1.25, .5, .42, False),   # flying over the ring
-    ("161811", 0.5, 1.35, .45, .47, False),  # aerial straps duo
-    ("162037", 0.0, 1.3, .55, .55, False),   # winter ensemble
-    ("162101", 4.5, 1.4, .47, .47, False),   # spinning in the air
-    ("162539", 2.0, 1.5, .45, .45, False),   # poodles on pedestals
-    ("162453", 4.0, 1.7, .65, .4, False),    # poodle on the barrel
-    ("162655", 2.0, 1.6, .6, .65, False),    # poodles standing
-    ("163500", 2.0, 1.6, .55, .5, True),     # roller-skate spin
-    ("163537", 1.0, 1.4, .5, .53, True),     # three roller duos
-    ("165435", 2.0, 1.6, .65, .6, True),     # hand balance
-    ("165817", 2.0, 1.5, .5, .52, False),    # wire walk
-    ("170733", 9.5, 1.15, .5, .45, True),    # aerial finale
+    ("161811", 4.0, 4, 1.35, .45, .47, False),   # cold open: aerial straps duo + title
+    ("162101", 6.0, 4, 1.4, .47, .47, False),    # spinning in the air + title
+    ("160744", 1.0, 8, 1.0, .5, .5, False),      # light show
+    ("161729", 1.0, 6, 1.25, .5, .42, False),    # flying over the ring
+    ("161811", 0.3, 6, 1.5, .47, .46, False),    # straps duo, closer
+    ("162037", 0.0, 8, 1.3, .55, .55, False),    # winter ensemble
+    ("162101", 3.0, 4, 1.6, .47, .45, False),    # spin, closer
+    ("162539", 2.0, 4, 1.5, .45, .45, False),    # poodles on pedestals
+    ("162453", 4.0, 6, 1.7, .65, .4, False),     # poodle on the barrel
+    ("162655", 2.0, 6, 1.6, .6, .65, False),     # poodles standing
+    ("163042", 1.5, 4, 1.6, .45, .62, False),    # poodle train
+    ("163500", 2.0, 4, 1.6, .55, .5, True),      # roller-skate spin
+    ("163537", 1.0, 6, 1.4, .5, .53, True),      # three roller duos
+    ("163500", 6.0, 6, 1.8, .42, .5, True),      # skate spin, closer
+    ("165435", 2.0, 6, 1.6, .65, .6, True),      # hand balance
+    ("165817", 2.5, 6, 1.5, .5, .52, False),     # wire walk
+    ("165832", 0.0, 4, 1.5, .62, .5, False),     # balance on the pedestal
+    ("170733", 9.5, 12, 1.15, .5, .45, True),    # aerial finale
 ]
-TOTAL = len(SEGS) * SHOT
+BEATS = [sum(x[2] for x in SEGS[:i]) for i in range(len(SEGS) + 1)]
+TOTAL = BEATS[-1] * BEAT
+CUTS = [round(b * BEAT * FPS) for b in BEATS]    # first frame of every shot, then the end
+TITLE_END = BEATS[2] * BEAT
 
 
 def ff(*a):
@@ -65,18 +78,22 @@ def lufs(path):
 
 
 def cut(src, i, td):
-    _, s0, z, cx, cy, off = SEGS[i]
-    dur = SHOT + (XF if i < len(SEGS) - 1 else 0)
+    _, s0, beats, z, cx, cy, off = SEGS[i]
+    frames = CUTS[i + 1] - CUTS[i]
     cw, ch = W / z, H / z
     x, y = min(max(cx * W - cw / 2, 0), W - cw), min(max(cy * H - ch / 2, 0), H - ch)
     raw, trf = td / f"r{i}.mp4", td / f"{i}.trf"
-    ff("-ss", s0, "-t", dur + .1, "-i", src, "-an", "-vf",
+    ff("-ss", s0, "-i", src, "-an", "-vf",
        f"fps={FPS},scale={W}:{H},crop={cw:.0f}:{ch:.0f}:{x:.0f}:{y:.0f},scale={W}:{H}:flags=lanczos,"
-       "eq=contrast=1.08:saturation=1.1,hqdn3d=2:2:4:4,unsharp=5:5:0.3",
-       "-c:v", "libx264", "-crf", 12, "-preset", "veryfast", raw)
+       "hqdn3d=2:2:4:4,unsharp=5:5:0.3", "-frames:v", frames, "-c:v", "libx264", "-crf", 10, "-preset", "veryfast", raw)
     ff("-i", raw, "-vf", f"vidstabdetect=shakiness=6:accuracy=12:result={trf}", "-f", "null", "-")
     ff("-i", raw, "-vf", f"vidstabtransform=input={trf}:smoothing=20:zoom=4:interpol=bicubic",
-       "-c:v", "libx264", "-crf", 12, "-preset", "veryfast", td / f"v{i}.mp4")
+       "-c:v", "libx264", "-crf", 10, "-preset", "veryfast", "-pix_fmt", "yuv420p", td / f"v{i}.mp4")
+
+
+def sound(src, i, td):
+    _, s0, beats, _, _, _, off = SEGS[i]
+    dur = beats * BEAT + (XF if i < len(SEGS) - 1 else 0)
     pre = td / f"p{i}.wav"
     ff("-ss", s0, "-t", dur, "-i", src, "-vn", "-af", f"highpass=f={700 if off else 180}:p=2,"
        "acompressor=threshold=-16dB:ratio=2.5:attack=10:release=200", "-ar", SR, "-ac", 2, pre)
@@ -142,8 +159,8 @@ def bgm(total):
             [77, 74, 77, 82, 81, None, 77, None], [76, None, 73, None, 76, 79, 81, None]]
     bars = round(total / BAR)
     for b in range(bars):
-        t0, (root, ch), shot = b * BAR, chords[b % 8], b // 2
-        intro, dogs, wire = shot == 0, 5 <= shot <= 7, 10 <= shot <= 11
+        t0, (root, ch) = b * BAR, chords[b % 8]
+        intro, dogs, wire = 2 <= b < 4, 10 <= b < 15, 19 <= b < 23
         full = not (intro or dogs or wire)
         for q in range(4):                          # oom-pah: bass on the beat, chord off the beat
             tq = t0 + q * BEAT
@@ -172,18 +189,18 @@ def bgm(total):
                     put(t0, section(m, .35, 12), .10, (.3, 0, -.3)[j])
         if wire:                                    # ticking tension + swelling snare roll
             for s in range(16):
-                rise = (b - 20 + s / 16) / 4
+                rise = (b - 19 + s / 16) / 4
                 put(t0 + s * BEAT / 4, hiss(.07, 45), .05 + .22 * rise ** 1.5, .1 * (-1) ** s)
             for m in ch[:2]:
                 put(t0, section(m, BAR + .05, 5, .3), .05)
             for e in (0, 3, 6):
                 put(t0 + e * BEAT / 2, glock(ch[e % 3] + 24), .08, -.3)
-        if intro and b == 1:                        # roll into the first drop
+        if intro and b == 3:                        # roll into the first drop
             for s in range(16):
                 put(t0 + s * BEAT / 4, hiss(.07, 45), .04 + .2 * (s / 16) ** 1.5)
-    for shot in (0, 1, 8, 12):                      # cymbal + timpani on section starts
-        put(shot * SHOT, hiss(2.2, 2.2), .22)
-        put(shot * SHOT, drum(73.4, 1.0, 4), .5)
+    for b in (0, 4, 15, 23):                        # cymbal + timpani on section starts
+        put(b * BAR, hiss(2.2, 2.2), .22)
+        put(b * BAR, drum(73.4, 1.0, 4), .5)
     out = out * .85 + .22 * np.stack([_reverb(out[:, 0], 5), _reverb(out[:, 1], 6)], 1)
     out *= np.clip((total - t) / 2.0, 0, 1)[:, None] ** .7
     out = np.tanh(out / np.abs(out).max() * 1.6) * .8
@@ -191,57 +208,68 @@ def bgm(total):
 
 
 # ---------------------------------------------------------------- render
-def render(srcs, out: Path, stems: Path | None = None):
+def base(srcs, td: Path):
+    by = {p.stem.rsplit("_", 1)[-1]: p for p in srcs}
+    td.mkdir(parents=True, exist_ok=True)
+    n = len(SEGS)
+    with ThreadPoolExecutor(3) as ex:
+        list(ex.map(lambda i: cut(by[SEGS[i][0]], i, td), range(n)))
+    ff(*[a for i in range(n) for a in ("-i", td / f"v{i}.mp4")], "-filter_complex",
+       "".join(f"[{i}:v]" for i in range(n)) + f"concat=n={n}:v=1[o]", "-map", "[o]",
+       "-c:v", "libx264", "-crf", 10, "-preset", "veryfast", td / "base.mp4")
+
+
+def grade_file(td: Path):
+    """grade.json for film-colorist: our own cut list + the recipes kept in circus_grade.json."""
+    g = json.loads((HERE / "circus_grade.json").read_text())
+    g["video"] = str((td / "base.mp4").resolve())
+    g["shots"] = [{"start": a, "end": b, "recipe": g["shots"].get(str(i), {}), "windows": []}
+                  for i, (a, b) in enumerate(zip(CUTS, CUTS[1:]))]
+    (td / "grade.json").write_text(json.dumps(g))
+    return td / "grade.json"
+
+
+def final(srcs, td: Path, out: Path):
     by = {p.stem.rsplit("_", 1)[-1]: p for p in srcs}
     n = len(SEGS)
-    with tempfile.TemporaryDirectory() as tmp:
-        td = Path(tmp)
-        with ThreadPoolExecutor(3) as ex:
-            list(ex.map(lambda i: cut(by[SEGS[i][0]], i, td), range(n)))
-        with wave.open(str(td / "bgm.wav"), "wb") as wf:
-            wf.setnchannels(2)
-            wf.setsampwidth(2)
-            wf.setframerate(SR)
-            wf.writeframes(bgm(TOTAL).tobytes())
-
-        chain, pa = [], "0:a"
-        for i in range(1, n):
-            chain.append(f"[{pa}][{i}:a]acrossfade=d={XF}[x{i}]")
-            pa = f"x{i}"
-        chain.append(f"[{pa}]afade=t=out:st={TOTAL - .6:.3f}:d=0.6[o]")
-        ff(*[a for i in range(n) for a in ("-i", td / f"a{i}.wav")], "-filter_complex", ";".join(chain),
-           "-map", "[o]", td / "live.wav")
-        ff("-i", td / "bgm.wav", "-i", td / "live.wav", "-filter_complex",
-           f"[0:a]volume={BGM_LUFS - lufs(td / 'bgm.wav'):.2f}dB[b];[b][1:a]amix=inputs=2:normalize=0[o]",
-           "-map", "[o]", "-c:a", "pcm_f32le", td / "mix.wav")
-
-        title(td / "t.png")
-        chain, pv = [], "0:v"
-        for i in range(1, n):
-            chain.append(f"[{pv}][{i}:v]xfade=transition=fade:duration={XF}:offset={i * SHOT:.4f}[v{i}]")
-            pv = f"v{i}"
-        chain.append(f"[{n}:v]format=rgba,fade=t=out:st={SHOT - .5:.3f}:d=0.4:alpha=1[t]")
-        chain.append(f"[{pv}][t]overlay=enable='lt(t,{SHOT})':eof_action=pass,"
-                     f"fade=t=out:st={TOTAL - .8:.3f}:d=0.8,format=yuv420p[o]")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        ff(*[a for i in range(n) for a in ("-i", td / f"v{i}.mp4")],
-           "-loop", 1, "-framerate", FPS, "-t", f"{SHOT:.3f}", "-i", td / "t.png", "-i", td / "mix.wav",
-           "-filter_complex", ";".join(chain), "-map", "[o]", "-map", f"{n + 1}:a",
-           "-af", _loudness_filter(td / "mix.wav", target=-14.0), "-t", f"{TOTAL:.3f}",
-           "-c:v", "libx264", "-preset", "fast", "-crf", 19, "-c:a", "aac", "-b:a", "192k", "-ar", 48000,
-           "-movflags", "+faststart", out)
-        if stems:
-            stems.mkdir(parents=True, exist_ok=True)
-            for s in ("bgm", "live", "mix"):
-                (stems / f"{s}.wav").write_bytes((td / f"{s}.wav").read_bytes())
+    subprocess.run([sys.executable, COLORIST, "export", grade_file(td), "--out", td / "graded.mp4", "--force"], check=True)
+    with ThreadPoolExecutor(3) as ex:
+        list(ex.map(lambda i: sound(by[SEGS[i][0]], i, td), range(n)))
+    with wave.open(str(td / "bgm.wav"), "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes(bgm(TOTAL).tobytes())
+    chain, pa = [], "0:a"
+    for i in range(1, n):
+        chain.append(f"[{pa}][{i}:a]acrossfade=d={XF}[x{i}]")
+        pa = f"x{i}"
+    chain.append(f"[{pa}]afade=t=out:st={TOTAL - .6:.3f}:d=0.6[o]")
+    ff(*[a for i in range(n) for a in ("-i", td / f"a{i}.wav")], "-filter_complex", ";".join(chain),
+       "-map", "[o]", td / "live.wav")
+    ff("-i", td / "bgm.wav", "-i", td / "live.wav", "-filter_complex",
+       f"[0:a]volume={BGM_LUFS - lufs(td / 'bgm.wav'):.2f}dB[b];[b][1:a]amix=inputs=2:normalize=0[o]",
+       "-map", "[o]", "-c:a", "pcm_f32le", td / "mix.wav")
+    title(td / "t.png")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    ff("-i", td / "graded.mp4", "-loop", 1, "-framerate", FPS, "-t", f"{TITLE_END:.3f}", "-i", td / "t.png",
+       "-i", td / "mix.wav", "-filter_complex",
+       f"[1:v]format=rgba,fade=t=out:st={TITLE_END - .45:.3f}:d=0.4:alpha=1[t];"
+       f"[0:v][t]overlay=eof_action=pass,fade=t=out:st={TOTAL - .8:.3f}:d=0.8,format=yuv420p[o]",
+       "-map", "[o]", "-map", "2:a",
+       "-af", f"volume={-13.7 - lufs(td / 'mix.wav'):.2f}dB,aresample=192000,"
+       "alimiter=limit=0.72:level=false:attack=2:release=60,aresample=48000", "-t", f"{TOTAL:.3f}",
+       "-c:v", "libx264", "-preset", "fast", "-crf", 19, "-maxrate", "16M", "-bufsize", "32M",
+       "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+       "-c:a", "aac", "-b:a", "256k", "-ar", 48000, "-movflags", "+faststart", out)
     return out
 
 
 if __name__ == "__main__":
-    args, opt = sys.argv[1:], {"-o": "output/circus.mp4", "--stems": None}
-    for k in opt:
-        if k in args:
-            i = args.index(k)
-            opt[k] = args[i + 1]
-            del args[i:i + 2]
-    print(render([Path(a) for a in args], Path(opt["-o"]), Path(opt["--stems"]) if opt["--stems"] else None))
+    ap = argparse.ArgumentParser()
+    ap.add_argument("stage", choices=("base", "final"))
+    ap.add_argument("clips", nargs="+", type=Path)
+    ap.add_argument("--work", type=Path, required=True)
+    ap.add_argument("-o", dest="out", type=Path, default=Path("output/circus.mp4"))
+    a = ap.parse_args()
+    print(base(a.clips, a.work) if a.stage == "base" else final(a.clips, a.work, a.out))

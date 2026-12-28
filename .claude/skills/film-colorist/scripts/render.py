@@ -257,7 +257,7 @@ def export(g, out, frames=None, size=None):
                   for x in (*(("-loop", "1", "-framerate", "60") if name == "grain.png" else ()), "-i", name)]
         done = folder / f"out{out.suffix.lower()}"
         run = subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-i", video, *inputs, "-/filter_complex", "graph.txt", "-map", "[out]",
+            ["ffmpeg", "-v", "error", "-y", "-i", video, *inputs, "-filter_complex", graph, "-map", "[out]",
              "-map", "0:a?", "-map_metadata", "0", "-fps_mode", "passthrough", *(["-frames:v", str(frames), "-shortest"] if frames else []), *codec,
              "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", str(done)],
             cwd=folder, capture_output=True, text=True)
